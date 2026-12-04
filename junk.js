@@ -2,6 +2,7 @@ let stuff = []
 let tags = []
 let dealsBag = []
 let coldBag = []
+let mixedBag = []
 
 let st = {
   tab: "home",
@@ -16,19 +17,35 @@ let st = {
   pageSize: 48,
 }
 
-let catsTop = ["All","Shoes","Hoodies","Tops","Jackets","Pants","Shorts","Tracksuits","Sweaters","Accessories","Bags","Jewelry","Watches","Home","Tech","Sports","Women"]
+let catsTop = ["All","Hoodies","Tops","Jackets","Pants","Shoes","Shorts","Tracksuits","Sweaters","Accessories","Bags","Jewelry","Watches","Home","Tech","Sports","Women"]
+
+function kakoWrap(raw) {
+  return "https://item2.kakobuy.com/item/details?url=" + encodeURIComponent(raw)
+}
 
 let agentGuys = [
-  { id: "kakobuy", name: "KakoBuy", mk: (raw) => "https://www.kakobuy.com/item/details?url=" + encodeURIComponent(raw) },
-  { id: "cnfans", name: "CNFans", mk: (raw) => "https://cnfans.com/product?url=" + encodeURIComponent(raw) },
-  { id: "oopbuy", name: "Oopbuy", mk: (raw, meta) => meta.id ? ("https://oopbuy.com/product/" + (meta.platform=="taobao"||meta.platform=="tmall"?"2":meta.platform=="1688"?"3":"1") + "/" + meta.id) : ("https://oopbuy.com/product?url=" + encodeURIComponent(raw)) },
-  { id: "mulebuy", name: "Mulebuy", mk: (raw) => "https://mulebuy.com/product?url=" + encodeURIComponent(raw) },
-  { id: "sugargoo", name: "Sugargoo", mk: (raw) => "https://www.sugargoo.com/index/item/index.html?u=" + encodeURIComponent(raw) },
-  { id: "hipobuy", name: "Hipobuy", mk: (raw, meta) => meta.id ? ("https://hipobuy.com/product/" + meta.platform + "/" + meta.id) : ("https://hipobuy.com/product?url=" + encodeURIComponent(raw)) },
-  { id: "lovegobuy", name: "LoveGoBuy", mk: (raw) => "https://www.lovegobuy.com/goods/details?url=" + encodeURIComponent(raw) },
-  { id: "orientdig", name: "Orientdig", mk: (raw) => "https://orientdig.com/product?url=" + encodeURIComponent(raw) },
-  { id: "acbuy", name: "ACBuy", mk: (raw) => "https://www.acbuy.com/product?url=" + encodeURIComponent(raw) },
-  { id: "allchinabuy", name: "AllChinabuy", mk: (raw) => "https://www.allchinabuy.com/en/page/buy/?from=search-input&url=" + encodeURIComponent(raw) },
+  { id: "kakobuy", name: "KakoBuy", mk: function (raw) { return kakoWrap(raw) } },
+  { id: "cnfans", name: "CNFans", mk: function (raw, meta) {
+    if (meta.id && meta.platform == "weidian") return "https://cnfans.com/product?id=" + meta.id + "&shop_type=weidian"
+    if (meta.id && (meta.platform == "taobao" || meta.platform == "tmall")) return "https://cnfans.com/product?id=" + meta.id + "&shop_type=taobao"
+    if (meta.id && meta.platform == "1688") return "https://cnfans.com/product?id=" + meta.id + "&shop_type=ali_1688"
+    return "https://cnfans.com/product?url=" + encodeURIComponent(raw)
+  } },
+  { id: "oopbuy", name: "Oopbuy", mk: function (raw, meta) {
+    let n = meta.platform == "taobao" || meta.platform == "tmall" ? "2" : meta.platform == "1688" ? "3" : "1"
+    if (meta.id) return "https://oopbuy.com/product/" + n + "/" + meta.id
+    return "https://oopbuy.com/product?url=" + encodeURIComponent(raw)
+  } },
+  { id: "mulebuy", name: "Mulebuy", mk: function (raw) { return "https://mulebuy.com/product?url=" + encodeURIComponent(raw) } },
+  { id: "sugargoo", name: "Sugargoo", mk: function (raw) { return "https://www.sugargoo.com/index/item/index.html?u=" + encodeURIComponent(raw) } },
+  { id: "hipobuy", name: "Hipobuy", mk: function (raw, meta) {
+    if (meta.id) return "https://hipobuy.com/product/" + (meta.platform || "weidian") + "/" + meta.id
+    return "https://hipobuy.com/product?url=" + encodeURIComponent(raw)
+  } },
+  { id: "lovegobuy", name: "LoveGoBuy", mk: function (raw) { return "https://www.lovegobuy.com/goods/details?url=" + encodeURIComponent(raw) } },
+  { id: "orientdig", name: "Orientdig", mk: function (raw) { return "https://orientdig.com/product?url=" + encodeURIComponent(raw) } },
+  { id: "acbuy", name: "ACBuy", mk: function (raw) { return "https://www.acbuy.com/product?url=" + encodeURIComponent(raw) } },
+  { id: "allchinabuy", name: "AllChinabuy", mk: function (raw) { return "https://www.allchinabuy.com/en/page/buy/?from=search-input&url=" + encodeURIComponent(raw) } },
 ]
 
 function freakAttr(s) {
@@ -40,48 +57,50 @@ function cash(n) {
 }
 
 function brandTxt(id) {
-  let hit = tags.find((b) => b.id == id)
-  return hit ? hit.name : id
+  for (let i = 0; i < tags.length; i++) if (tags[i].id == id) return tags[i].name
+  return id
 }
 
 function picOf(it) {
   if (it && it.img) return it.img
-  return "https://agentlinks.de/categories/shoes.svg"
+  return "https://agentlinks.de/categories/accessories.svg"
 }
 
 function brandPic(id) {
-  let hit = stuff.find((i) => i.brand == id && i.img)
-  return hit ? hit.img : ""
+  for (let i = 0; i < stuff.length; i++) if (stuff[i].brand == id && stuff[i].img) return stuff[i].img
+  return ""
 }
 
 function yankMarket(blob) {
   if (!blob) return ""
   let cur = String(blob).trim()
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 5; i++) {
     try {
       let u = new URL(cur)
       let nested = u.searchParams.get("url") || u.searchParams.get("u") || u.searchParams.get("productLink")
       if (nested) { cur = nested; continue }
-      let host = u.hostname
-      if (/weidian\.com|taobao\.com|tmall\.com|1688\.com/i.test(host)) {
-        if (host.indexOf("weidian") >= 0) {
-          let id = u.searchParams.get("itemID") || u.searchParams.get("itemId") || ""
-          return id ? ("https://weidian.com/item.html?itemID=" + id) : u.toString()
-        }
-        if (host.indexOf("taobao") >= 0 || host.indexOf("tmall") >= 0) {
-          let id = u.searchParams.get("id") || ""
-          if (id) return host.indexOf("tmall") >= 0 ? ("https://detail.tmall.com/item.htm?id=" + id) : ("https://item.taobao.com/item.htm?id=" + id)
-        }
-        if (host.indexOf("1688") >= 0) {
-          let id = (u.pathname.match(/\/offer\/(\d+)/) || [])[1]
-          if (id) return "https://detail.1688.com/offer/" + id + ".html"
-        }
-        return u.origin + u.pathname + u.search
+      let host = (u.hostname || "").toLowerCase()
+      if (host.indexOf("weidian") >= 0) {
+        let id = u.searchParams.get("itemID") || u.searchParams.get("itemId") || ""
+        if (id) return "https://weidian.com/item.html?itemID=" + id
       }
+      if (host.indexOf("taobao") >= 0) {
+        let id = u.searchParams.get("id") || ""
+        if (id) return "https://item.taobao.com/item.htm?id=" + id
+      }
+      if (host.indexOf("tmall") >= 0) {
+        let id = u.searchParams.get("id") || ""
+        if (id) return "https://detail.tmall.com/item.htm?id=" + id
+      }
+      if (host.indexOf("1688") >= 0) {
+        let id = (u.pathname.match(/\/offer\/(\d+)/) || [])[1]
+        if (id) return "https://detail.1688.com/offer/" + id + ".html"
+      }
+      if (/weidian|taobao|tmall|1688/.test(host)) return u.origin + u.pathname + u.search
       return ""
     } catch (e) { break }
   }
-  let m = cur.match(/https?:\/\/(?:weidian\.com\/item\.html\?[^\s"'<>]+|item\.taobao\.com\/item\.htm\?[^\s"'<>]+|detail\.(?:tmall|1688)\.com\/[^\s"'<>]+)/i)
+  let m = cur.match(/https?:\/\/(?:[a-z0-9.-]*weidian\.com\/item\.html\?[^\s"'<>]+|item\.taobao\.com\/item\.htm\?[^\s"'<>]+|detail\.(?:tmall|1688)\.com\/[^\s"'<>]+)/i)
   return m ? m[0] : ""
 }
 
@@ -107,13 +126,19 @@ function metaBits(raw) {
 
 function buyHref(it) {
   let raw = grabRaw(it)
-  if (raw) return "https://www.kakobuy.com/item/details?url=" + encodeURIComponent(raw)
-  return it.buy || it.page || ""
+  if (it.buy && /item2\.kakobuy\.com\/item\/details\?url=/i.test(it.buy)) return it.buy
+  if (raw) return kakoWrap(raw)
+  if (it.buy && /kakobuy\.com/i.test(it.buy) && /[?&]url=/i.test(it.buy)) {
+    return it.buy.replace("https://www.kakobuy.com/", "https://item2.kakobuy.com/").replace("http://www.kakobuy.com/", "https://item2.kakobuy.com/")
+  }
+  return ""
 }
 
 function qcHref(it) {
   let buy = buyHref(it)
-  if (buy) return "https://rep.tools/qc-finder?link=" + encodeURIComponent(buy)
+  let raw = grabRaw(it)
+  let link = buy || raw
+  if (link) return "https://rep.tools/qc-finder?link=" + encodeURIComponent(link)
   return "https://rep.tools/qc-finder"
 }
 
@@ -121,6 +146,7 @@ function guysFor(it) {
   let raw = grabRaw(it)
   if (!raw) return []
   let meta = metaBits(raw)
+  if (!meta.id) return []
   let out = []
   for (let i = 0; i < agentGuys.length; i++) {
     let g = agentGuys[i]
@@ -129,6 +155,7 @@ function guysFor(it) {
     try {
       let u = new URL(href)
       if (u.pathname == "/" || u.pathname == "") continue
+      if (u.hostname == "www.kakobuy.com") href = href.replace("https://www.kakobuy.com/", "https://item2.kakobuy.com/")
     } catch (e) { continue }
     out.push({ id: g.id, name: g.name, href: href })
   }
@@ -144,7 +171,7 @@ function popMsg(msg) {
   if (!el) return
   el.textContent = msg
   el.classList.add("show")
-  setTimeout(() => el.classList.remove("show"), 1400)
+  setTimeout(function () { el.classList.remove("show") }, 1400)
 }
 
 function flipWish(id) {
@@ -155,26 +182,83 @@ function flipWish(id) {
   popMsg(st.wish.has(id) ? "saved" : "removed")
 }
 
+function scramble(arr) {
+  let a = arr.slice()
+  for (let i = a.length - 1; i > 0; i--) {
+    let j = (Math.random() * (i + 1)) | 0
+    let t = a[i]
+    a[i] = a[j]
+    a[j] = t
+  }
+  return a
+}
+
+function mixCats(arr) {
+  let buckets = {}
+  for (let i = 0; i < arr.length; i++) {
+    let c = arr[i].cat || "Other"
+    if (!buckets[c]) buckets[c] = []
+    buckets[c].push(arr[i])
+  }
+  let keys = Object.keys(buckets)
+  keys = scramble(keys)
+  for (let k = 0; k < keys.length; k++) buckets[keys[k]] = scramble(buckets[keys[k]])
+  let out = []
+  let keep = true
+  while (keep) {
+    keep = false
+    for (let k = 0; k < keys.length; k++) {
+      if (buckets[keys[k]].length) {
+        out.push(buckets[keys[k]].shift())
+        keep = true
+      }
+    }
+  }
+  return out
+}
+
 function siftStuff() {
-  let list = stuff.slice()
-  if (st.showWish) list = list.filter((i) => st.wish.has(i.id))
-  if (st.activeBrand) list = list.filter((i) => i.brand == st.activeBrand)
-  if (st.cat != "All") list = list.filter((i) => i.cat == st.cat)
+  let list = mixedBag.slice()
+  if (st.showWish) {
+    list = []
+    for (let i = 0; i < mixedBag.length; i++) if (st.wish.has(mixedBag[i].id)) list.push(mixedBag[i])
+  }
+  if (st.activeBrand) {
+    let tmp = []
+    for (let i = 0; i < list.length; i++) if (list[i].brand == st.activeBrand) tmp.push(list[i])
+    list = tmp
+  }
+  if (st.cat != "All") {
+    let tmp = []
+    for (let i = 0; i < list.length; i++) if (list[i].cat == st.cat) tmp.push(list[i])
+    list = tmp
+  }
   if (st.q.trim()) {
     let q = st.q.trim().toLowerCase()
-    list = list.filter((i) => (i.name || "").toLowerCase().indexOf(q) >= 0 || brandTxt(i.brand).toLowerCase().indexOf(q) >= 0 || String(i.cat).toLowerCase().indexOf(q) >= 0)
+    let tmp = []
+    for (let i = 0; i < list.length; i++) {
+      let it = list[i]
+      if ((it.name || "").toLowerCase().indexOf(q) >= 0 || brandTxt(it.brand).toLowerCase().indexOf(q) >= 0 || String(it.cat).toLowerCase().indexOf(q) >= 0) tmp.push(it)
+    }
+    list = tmp
   }
   return list
 }
 
 function siftTags() {
   let list = tags.slice()
-  if (st.brandFilter != "all") list = list.filter((b) => b.tag == st.brandFilter)
+  if (st.brandFilter != "all") {
+    let tmp = []
+    for (let i = 0; i < list.length; i++) if (list[i].tag == st.brandFilter) tmp.push(list[i])
+    list = tmp
+  }
   if (st.q.trim()) {
     let q = st.q.trim().toLowerCase()
-    list = list.filter((b) => (b.name || "").toLowerCase().indexOf(q) >= 0)
+    let tmp = []
+    for (let i = 0; i < list.length; i++) if ((list[i].name || "").toLowerCase().indexOf(q) >= 0) tmp.push(list[i])
+    list = tmp
   }
-  return list.sort((a, b) => a.name.localeCompare(b.name))
+  return list.sort(function (a, b) { return a.name.localeCompare(b.name) })
 }
 
 function tinySvg(which) {
@@ -205,7 +289,12 @@ function catRow() {
 }
 
 function homeBits() {
-  let topBrands = tags.filter((b) => b.tag == "main" && brandPic(b.id)).slice(0, 18)
+  let topBrands = []
+  for (let i = 0; i < tags.length; i++) if (tags[i].tag == "main" && brandPic(tags[i].id)) topBrands.push(tags[i])
+  topBrands = scramble(topBrands).slice(0, 18)
+  let fresh = mixedBag.slice(0, 24)
+  let dealRow = scramble(dealsBag).slice(0, 24)
+  let coldRow = scramble(coldBag).slice(0, 24)
   let h = catRow()
   h += '<section class="section"><div class="section-head"><h2>Brands</h2><button class="linkish" data-tab="brands">See all</button></div><div class="brand-strip">'
   for (let i = 0; i < topBrands.length; i++) {
@@ -213,17 +302,18 @@ function homeBits() {
     h += '<button class="brand-pill" data-brand="' + freakAttr(b.id) + '"><div class="brand-avatar"><img src="' + freakAttr(brandPic(b.id)) + '" alt="" loading="lazy" referrerpolicy="no-referrer"/></div><small>' + freakAttr(b.name) + "</small></button>"
   }
   h += '</div></section><section class="section"><div class="section-head"><h2>Deals</h2><button class="linkish" data-tab="finds">Shop</button></div><div class="product-row">'
-  for (let i = 0; i < Math.min(24, dealsBag.length); i++) h += cardBit(dealsBag[i])
+  for (let i = 0; i < dealRow.length; i++) h += cardBit(dealRow[i])
   h += '</div></section><section class="section"><div class="section-head"><h2>Winter</h2></div><div class="product-row">'
-  for (let i = 0; i < Math.min(24, coldBag.length); i++) h += cardBit(coldBag[i])
+  for (let i = 0; i < coldRow.length; i++) h += cardBit(coldRow[i])
   h += '</div></section><section class="section"><div class="section-head"><h2>Fresh</h2><button class="linkish" data-tab="finds">All ' + stuff.length + '</button></div><div class="grid-products">'
-  for (let i = 0; i < Math.min(24, stuff.length); i++) h += cardBit(stuff[i])
+  for (let i = 0; i < fresh.length; i++) h += cardBit(fresh[i])
   return h + "</div></section>"
 }
 
 function brandsBits() {
   if (st.activeBrand) {
-    let b = tags.find((x) => x.id == st.activeBrand)
+    let b = null
+    for (let i = 0; i < tags.length; i++) if (tags[i].id == st.activeBrand) { b = tags[i]; break }
     let list = siftStuff()
     let shown = list.slice(0, st.pageSize)
     let h = '<div class="back-row"><button data-clear-brand>' + tinySvg("back") + '</button><div><strong>' + freakAttr(b ? b.name : "?") + '</strong><div style="color:var(--mute);font-size:12px">' + list.length + " finds</div></div></div>" + catRow()
@@ -326,7 +416,7 @@ function hookUp() {
     }
   }
 
-  document.querySelectorAll("[data-tab]").forEach((el) => {
+  document.querySelectorAll("[data-tab]").forEach(function (el) {
     el.onclick = function () {
       st.tab = el.getAttribute("data-tab")
       st.activeBrand = null
@@ -336,7 +426,7 @@ function hookUp() {
     }
   })
 
-  document.querySelectorAll("[data-wish-toggle]").forEach((el) => {
+  document.querySelectorAll("[data-wish-toggle]").forEach(function (el) {
     el.onclick = function () {
       st.showWish = !st.showWish
       st.activeBrand = null
@@ -346,7 +436,7 @@ function hookUp() {
     }
   })
 
-  document.querySelectorAll("[data-brand]").forEach((el) => {
+  document.querySelectorAll("[data-brand]").forEach(function (el) {
     el.onclick = function () {
       st.activeBrand = el.getAttribute("data-brand")
       st.tab = "brands"
@@ -357,7 +447,7 @@ function hookUp() {
     }
   })
 
-  document.querySelectorAll("[data-clear-brand]").forEach((el) => {
+  document.querySelectorAll("[data-clear-brand]").forEach(function (el) {
     el.onclick = function () {
       st.activeBrand = null
       st.cat = "All"
@@ -365,14 +455,14 @@ function hookUp() {
     }
   })
 
-  document.querySelectorAll("[data-brand-filter]").forEach((el) => {
+  document.querySelectorAll("[data-brand-filter]").forEach(function (el) {
     el.onclick = function () {
       st.brandFilter = el.getAttribute("data-brand-filter")
       paint()
     }
   })
 
-  document.querySelectorAll("[data-cat]").forEach((el) => {
+  document.querySelectorAll("[data-cat]").forEach(function (el) {
     el.onclick = function () {
       st.cat = el.getAttribute("data-cat") || "All"
       st.pageSize = 48
@@ -381,7 +471,7 @@ function hookUp() {
     }
   })
 
-  document.querySelectorAll("[data-open]").forEach((el) => {
+  document.querySelectorAll("[data-open]").forEach(function (el) {
     el.onclick = function (e) {
       if (e.target && e.target.closest && e.target.closest("[data-wish]")) return
       let id = el.getAttribute("data-open")
@@ -393,21 +483,21 @@ function hookUp() {
     }
   })
 
-  document.querySelectorAll("[data-wish]").forEach((el) => {
+  document.querySelectorAll("[data-wish]").forEach(function (el) {
     el.onclick = function (e) {
       e.stopPropagation()
       flipWish(el.getAttribute("data-wish"))
     }
   })
 
-  document.querySelectorAll("[data-close-sheet]").forEach((el) => {
+  document.querySelectorAll("[data-close-sheet]").forEach(function (el) {
     el.onclick = function () {
       st.sheetItem = null
       paint()
     }
   })
 
-  document.querySelectorAll("[data-more]").forEach((el) => {
+  document.querySelectorAll("[data-more]").forEach(function (el) {
     el.onclick = function () {
       st.pageSize = st.pageSize + 48
       paint()
@@ -425,8 +515,9 @@ function hookUp() {
     if (stuff[i].deal) dealsBag.push(stuff[i])
     if (stuff[i].winter) coldBag.push(stuff[i])
   }
-  dealsBag = dealsBag.slice(0, 80)
-  coldBag = coldBag.slice(0, 80)
+  dealsBag = scramble(dealsBag).slice(0, 120)
+  coldBag = scramble(coldBag).slice(0, 120)
+  mixedBag = mixCats(stuff)
   if (!stuff.length) {
     document.getElementById("box").textContent = "bag empty lol"
     return
