@@ -4,16 +4,9 @@ let dealsBag = []
 let coldBag = []
 let mixedBag = []
 let hotBag = []
+let brandPicMemo = {}
 
-let moneyRates = {
-  USD: 1,
-  EUR: 0.92,
-  GBP: 0.79,
-  CAD: 1.36,
-  AUD: 1.52,
-  CNY: 7.2,
-}
-
+let moneyRates = { USD: 1, EUR: 0.92, GBP: 0.79, CAD: 1.36, AUD: 1.52, CNY: 7.2 }
 let moneySym = { USD: "$", EUR: "€", GBP: "£", CAD: "C$", AUD: "A$", CNY: "¥" }
 
 let st = {
@@ -24,7 +17,7 @@ let st = {
   wish: new Set(JSON.parse(localStorage.getItem("repshit-wish") || "[]")),
   sheetItem: null,
   showWish: false,
-  pageSize: 48,
+  pageSize: 36,
   money: localStorage.getItem("repshit-money") || "USD",
   agent: localStorage.getItem("repshit-agent") || "kakobuy",
   spot: null,
@@ -65,14 +58,14 @@ let spotStuff = [
   {
     id: "winter",
     title: "Best Winter Finds",
-    tint: "linear-gradient(180deg,rgba(0,0,0,.05) 0%,rgba(5,20,45,.45) 40%,rgba(0,0,0,.88) 100%)",
-    pic: "",
+    tint: "linear-gradient(180deg,rgba(0,0,0,.05) 0%,rgba(0,15,40,.35) 40%,rgba(0,0,0,.88) 100%)",
+    pic: "gfx/winter.jpg",
   },
   {
     id: "pop",
     title: "Popular Items",
-    tint: "linear-gradient(180deg,rgba(0,0,0,.05) 0%,rgba(15,25,50,.42) 38%,rgba(0,0,0,.9) 100%)",
-    pic: "",
+    tint: "linear-gradient(180deg,rgba(0,0,0,.05) 0%,rgba(10,20,45,.35) 38%,rgba(0,0,0,.88) 100%)",
+    pic: "gfx/popular.jpg",
   },
 ]
 
@@ -83,8 +76,7 @@ function freakAttr(s) {
 function cash(n) {
   let rate = moneyRates[st.money] || 1
   let v = (Number(n) || 0) * rate
-  let sym = moneySym[st.money] || "$"
-  return sym + v.toFixed(2)
+  return (moneySym[st.money] || "$") + v.toFixed(2)
 }
 
 function brandTxt(id) {
@@ -98,8 +90,11 @@ function picOf(it) {
 }
 
 function brandPic(id) {
-  for (let i = 0; i < stuff.length; i++) if (stuff[i].brand == id && stuff[i].img) return stuff[i].img
-  return ""
+  if (brandPicMemo[id] !== undefined) return brandPicMemo[id]
+  let hit = ""
+  for (let i = 0; i < stuff.length; i++) if (stuff[i].brand == id && stuff[i].img) { hit = stuff[i].img; break }
+  brandPicMemo[id] = hit
+  return hit
 }
 
 function yankMarket(blob) {
@@ -140,7 +135,7 @@ function grabRaw(it) {
   if (a) return a
   let b = yankMarket(it.buy || "")
   if (b) return b
-  return yankMarket(it.page || "")
+  return ""
 }
 
 function metaBits(raw) {
@@ -158,9 +153,8 @@ function metaBits(raw) {
 function agentHref(it) {
   let raw = grabRaw(it)
   if (!raw) return ""
-  let g = null
+  let g = agentGuys[0]
   for (let i = 0; i < agentGuys.length; i++) if (agentGuys[i].id == st.agent) { g = agentGuys[i]; break }
-  if (!g) g = agentGuys[0]
   return g.mk(raw, metaBits(raw))
 }
 
@@ -178,7 +172,7 @@ function popMsg(msg) {
   if (!el) return
   el.textContent = msg
   el.classList.add("show")
-  setTimeout(function () { el.classList.remove("show") }, 1400)
+  setTimeout(function () { el.classList.remove("show") }, 1100)
 }
 
 function flipWish(id) {
@@ -200,54 +194,27 @@ function scramble(arr) {
   return a
 }
 
-function mixCats(arr) {
-  let buckets = {}
-  for (let i = 0; i < arr.length; i++) {
-    let c = arr[i].cat || "Other"
-    if (!buckets[c]) buckets[c] = []
-    buckets[c].push(arr[i])
-  }
-  let keys = scramble(Object.keys(buckets))
-  for (let k = 0; k < keys.length; k++) buckets[keys[k]] = scramble(buckets[keys[k]])
+function quickMix(arr) {
+  let a = scramble(arr)
   let out = []
-  let keep = true
-  while (keep) {
-    keep = false
-    for (let k = 0; k < keys.length; k++) {
-      if (buckets[keys[k]].length) {
-        out.push(buckets[keys[k]].shift())
-        keep = true
-      }
-    }
-  }
+  let step = 7
+  for (let s = 0; s < step; s++) for (let i = s; i < a.length; i += step) out.push(a[i])
   return out
 }
 
 function siftStuff() {
-  let list = mixedBag.slice()
-  if (st.showWish) {
-    let tmp = []
-    for (let i = 0; i < mixedBag.length; i++) if (st.wish.has(mixedBag[i].id)) tmp.push(mixedBag[i])
-    list = tmp
-  }
-  if (st.activeBrand) {
-    let tmp = []
-    for (let i = 0; i < list.length; i++) if (list[i].brand == st.activeBrand) tmp.push(list[i])
-    list = tmp
-  }
-  if (st.cat != "All") {
-    let tmp = []
-    for (let i = 0; i < list.length; i++) if (list[i].cat == st.cat) tmp.push(list[i])
-    list = tmp
-  }
-  if (st.q.trim()) {
+  let list = mixedBag
+  if (st.showWish || st.activeBrand || st.cat != "All" || st.q.trim()) {
+    list = []
     let q = st.q.trim().toLowerCase()
-    let tmp = []
-    for (let i = 0; i < list.length; i++) {
-      let it = list[i]
-      if ((it.name || "").toLowerCase().indexOf(q) >= 0 || brandTxt(it.brand).toLowerCase().indexOf(q) >= 0 || String(it.cat).toLowerCase().indexOf(q) >= 0) tmp.push(it)
+    for (let i = 0; i < mixedBag.length; i++) {
+      let it = mixedBag[i]
+      if (st.showWish && !st.wish.has(it.id)) continue
+      if (st.activeBrand && it.brand != st.activeBrand) continue
+      if (st.cat != "All" && it.cat != st.cat) continue
+      if (q && (it.name || "").toLowerCase().indexOf(q) < 0 && brandTxt(it.brand).toLowerCase().indexOf(q) < 0 && String(it.cat).toLowerCase().indexOf(q) < 0) continue
+      list.push(it)
     }
-    list = tmp
   }
   return list
 }
@@ -267,12 +234,12 @@ function tinySvg(which) {
 function cardBit(it) {
   let wishOn = st.wish.has(it.id) ? "on" : ""
   let tag = it.deal ? '<span class="tag">DEAL</span>' : (it.batch ? ('<span class="tag">' + freakAttr(it.batch) + "</span>") : "")
-  return '<button class="product-card" data-open="' + freakAttr(it.id) + '"><div class="thumb">' + tag + '<span class="heart ' + wishOn + '" data-wish="' + freakAttr(it.id) + '">♥</span><img src="' + freakAttr(picOf(it)) + '" alt="" loading="lazy" referrerpolicy="no-referrer"/></div><div class="body"><div class="title">' + freakAttr(it.name) + '</div><div class="muted">' + freakAttr(it.cat) + '</div><div class="price">' + cash(it.price) + "</div></div></button>"
+  return '<button class="product-card" data-open="' + freakAttr(it.id) + '"><div class="thumb">' + tag + '<span class="heart ' + wishOn + '" data-wish="' + freakAttr(it.id) + '">♥</span><img src="' + freakAttr(picOf(it)) + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"/></div><div class="body"><div class="title">' + freakAttr(it.name) + '</div><div class="muted">' + freakAttr(it.cat) + '</div><div class="price">' + cash(it.price) + "</div></div></button>"
 }
 
 function likeBit(it) {
   let wishOn = st.wish.has(it.id) ? "on" : ""
-  return '<button class="like-card" data-open="' + freakAttr(it.id) + '"><div class="thumb"><span class="heart ' + wishOn + '" data-wish="' + freakAttr(it.id) + '">♥</span><img src="' + freakAttr(picOf(it)) + '" alt="" loading="lazy" referrerpolicy="no-referrer"/></div><div class="body"><div class="title">' + freakAttr(it.name) + '</div><div class="muted">' + freakAttr(it.cat) + '</div><div class="price">' + cash(it.price) + "</div></div></button>"
+  return '<button class="like-card" data-open="' + freakAttr(it.id) + '"><div class="thumb"><span class="heart ' + wishOn + '" data-wish="' + freakAttr(it.id) + '">♥</span><img src="' + freakAttr(picOf(it)) + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"/></div><div class="body"><div class="title">' + freakAttr(it.name) + '</div><div class="muted">' + freakAttr(it.cat) + '</div><div class="price">' + cash(it.price) + "</div></div></button>"
 }
 
 function catRow() {
@@ -304,16 +271,10 @@ function agentPick() {
 }
 
 function spotRow() {
-  for (let i = 0; i < spotStuff.length; i++) {
-    if (spotStuff[i].id == "winter" && coldBag[0] && coldBag[0].img) spotStuff[i].pic = coldBag[0].img
-    if (spotStuff[i].id == "pop" && hotBag[3] && hotBag[3].img) spotStuff[i].pic = hotBag[3].img
-    else if (spotStuff[i].id == "pop" && hotBag[0] && hotBag[0].img) spotStuff[i].pic = hotBag[0].img
-  }
   let h = '<div class="spot-row">'
   for (let i = 0; i < spotStuff.length; i++) {
     let s = spotStuff[i]
-    let bgStyle = "background-color:#0b0b0b;"
-    if (s.pic) bgStyle += "background-image:url('" + freakAttr(s.pic) + "');background-size:cover;background-position:center;"
+    let bgStyle = "background-color:#0b0b0b;background-image:url('" + freakAttr(s.pic) + "');background-size:cover;background-position:center;"
     h += '<button class="spot-card" data-spot="' + s.id + '"><div class="bg" style="' + bgStyle + '"></div><div class="glow" style="background:' + s.tint + '"></div><div class="txt"><strong>' + s.title + '</strong><span class="spot-go">Open category →</span></div></button>'
   }
   return h + "</div>"
@@ -323,8 +284,8 @@ function spotInside() {
   let id = st.spot
   let title = "Category"
   for (let i = 0; i < spotStuff.length; i++) if (spotStuff[i].id == id) title = spotStuff[i].title
-  let h = '<div class="back-row"><button data-clear-spot>' + tinySvg("back") + '</button><div><strong>' + freakAttr(title) + '</strong><div style="color:var(--mute);font-size:12px">' + (id == "winter" ? coldBag.length : hotBag.length) + " finds</div></div></div>"
   let list = id == "winter" ? coldBag : hotBag
+  let h = '<div class="back-row"><button data-clear-spot>' + tinySvg("back") + '</button><div><strong>' + freakAttr(title) + '</strong><div style="color:var(--mute);font-size:12px">' + list.length + " finds</div></div></div>"
   if (!list.length) return h + '<div class="empty">nothing here</div>'
   let shown = list.slice(0, st.pageSize)
   h += '<div class="grid-products">'
@@ -337,16 +298,23 @@ function spotInside() {
 function homeBits() {
   if (st.spot) return spotInside()
   let topBrands = []
-  for (let i = 0; i < tags.length; i++) if (brandPic(tags[i].id)) topBrands.push(tags[i])
-  topBrands = scramble(topBrands).slice(0, 18)
-  let fresh = mixedBag.slice(0, 36)
-  let dealRow = scramble(dealsBag).slice(0, 36)
-  let coldRow = scramble(coldBag).slice(0, 36)
+  for (let i = 0; i < tags.length && topBrands.length < 16; i++) {
+    let b = tags[i]
+    if (b.tag == "main" && brandPic(b.id)) topBrands.push(b)
+  }
+  if (topBrands.length < 12) {
+    for (let i = 0; i < tags.length && topBrands.length < 16; i++) {
+      if (brandPic(tags[i].id) && topBrands.indexOf(tags[i]) < 0) topBrands.push(tags[i])
+    }
+  }
+  let fresh = mixedBag.slice(0, 24)
+  let dealRow = dealsBag.slice(0, 20)
+  let coldRow = coldBag.slice(0, 20)
   let h = spotRow() + catRow()
   h += '<section class="section"><div class="section-head"><h2>Brands</h2><button class="linkish" data-tab="brands">See all</button></div><div class="brand-strip">'
   for (let i = 0; i < topBrands.length; i++) {
     let b = topBrands[i]
-    h += '<button class="brand-pill" data-brand="' + freakAttr(b.id) + '"><div class="brand-avatar"><img src="' + freakAttr(brandPic(b.id)) + '" alt="" loading="lazy" referrerpolicy="no-referrer"/></div><small>' + freakAttr(b.name) + "</small></button>"
+    h += '<button class="brand-pill" data-brand="' + freakAttr(b.id) + '"><div class="brand-avatar"><img src="' + freakAttr(brandPic(b.id)) + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"/></div><small>' + freakAttr(b.name) + "</small></button>"
   }
   h += '</div></section><section class="section"><div class="section-head"><h2>Deals</h2><button class="linkish" data-tab="finds">Shop</button></div><div class="product-row">'
   for (let i = 0; i < dealRow.length; i++) h += cardBit(dealRow[i])
@@ -371,14 +339,12 @@ function brandsBits() {
     if (list.length > shown.length) h += '<button class="load-more" data-more>Show more (' + (list.length - shown.length) + " left)</button>"
     return h
   }
-  let list = tags.slice().sort(function (a, b) { return a.name.localeCompare(b.name) })
+  let list = tags
   let h = '<div class="section-head"><h2>Brands</h2><span class="linkish">' + list.length + '</span></div><div class="brand-grid">'
   for (let i = 0; i < list.length; i++) {
     let b = list[i]
-    let count = 0
-    for (let j = 0; j < stuff.length; j++) if (stuff[j].brand == b.id) count++
     let thumb = brandPic(b.id)
-    h += '<button class="brand-tile" data-brand="' + freakAttr(b.id) + '">' + (thumb ? ('<div class="thumb-sm"><img src="' + freakAttr(thumb) + '" alt="" loading="lazy" referrerpolicy="no-referrer"/></div>') : ('<div class="letter">' + freakAttr((b.name || "?").slice(0, 1)) + "</div>")) + '<div class="name">' + freakAttr(b.name) + '</div><div class="meta">' + count + "</div></button>"
+    h += '<button class="brand-tile" data-brand="' + freakAttr(b.id) + '">' + (thumb ? ('<div class="thumb-sm"><img src="' + freakAttr(thumb) + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"/></div>') : ('<div class="letter">' + freakAttr((b.name || "?").slice(0, 1)) + "</div>")) + '<div class="name">' + freakAttr(b.name) + "</div></button>"
   }
   return h + "</div>"
 }
@@ -402,7 +368,6 @@ function toolsBits() {
     { name: "Link convert", href: "https://rep.tools/tools/convert" },
     { name: "Size", href: "https://rep.tools/tools/size" },
     { name: "Batch finder", href: "https://rep.tools/tools" },
-    { name: "Buy tutorial", href: "https://agentlinks.de/en" },
   ]
   let h = '<div class="section-head"><h2>Tools</h2></div><div class="yt-list">'
   for (let i = 0; i < tools.length; i++) {
@@ -413,18 +378,14 @@ function toolsBits() {
 
 function likeRow(it) {
   let pool = []
-  for (let i = 0; i < mixedBag.length; i++) {
+  for (let i = 0; i < mixedBag.length && pool.length < 10; i++) {
     let x = mixedBag[i]
     if (x.id == it.id) continue
     if (x.cat == it.cat || x.brand == it.brand) pool.push(x)
-    if (pool.length >= 18) break
   }
-  if (pool.length < 8) {
-    for (let i = 0; i < mixedBag.length && pool.length < 12; i++) {
-      if (mixedBag[i].id != it.id) pool.push(mixedBag[i])
-    }
+  if (pool.length < 6) {
+    for (let i = 0; i < mixedBag.length && pool.length < 8; i++) if (mixedBag[i].id != it.id) pool.push(mixedBag[i])
   }
-  pool = scramble(pool).slice(0, 10)
   let h = '<div class="like-wrap"><h3>You might like this</h3><div class="like-row">'
   for (let i = 0; i < pool.length; i++) h += likeBit(pool[i])
   return h + "</div></div>"
@@ -435,7 +396,7 @@ function sheetBits() {
   let it = st.sheetItem
   let buy = agentHref(it)
   let wished = st.wish.has(it.id)
-  let h = '<div class="sheet open" id="sheet"><div class="sheet-bg" data-close-sheet></div><div class="sheet-panel"><div class="sheet-handle"></div><div class="sheet-head"><div><p>' + freakAttr(brandTxt(it.brand)) + " - " + freakAttr(it.cat) + "</p><h2>" + freakAttr(it.name) + '</h2></div><button class="icon-btn" data-close-sheet>✕</button></div><div class="detail-swatch"><span class="heart ' + (wished ? "on" : "") + '" data-wish="' + freakAttr(it.id) + '">' + (wished ? "♥" : "♡") + '</span><img src="' + freakAttr(picOf(it)) + '" alt="" referrerpolicy="no-referrer"/></div><div class="price-lg">' + cash(it.price) + "</div>"
+  let h = '<div class="sheet open" id="sheet"><div class="sheet-bg" data-close-sheet></div><div class="sheet-panel"><div class="sheet-handle"></div><div class="sheet-head"><div><p>' + freakAttr(brandTxt(it.brand)) + " - " + freakAttr(it.cat) + "</p><h2>" + freakAttr(it.name) + '</h2></div><button class="icon-btn" data-close-sheet>✕</button></div><div class="detail-swatch"><span class="heart ' + (wished ? "on" : "") + '" data-wish="' + freakAttr(it.id) + '">' + (wished ? "♥" : "♡") + '</span><img src="' + freakAttr(picOf(it)) + '" alt="" decoding="async" referrerpolicy="no-referrer"/></div><div class="price-lg">' + cash(it.price) + "</div>"
   if (buy) h += '<a class="buy-big" href="' + freakAttr(buy) + '" target="_blank" rel="noopener">Purchase via ' + freakAttr(agentName()) + "</a>"
   else h += '<div class="empty" style="padding:10px 0">no buy link</div>'
   h += likeRow(it)
@@ -471,21 +432,19 @@ function hookUp() {
     }
   }
 
-  document.querySelectorAll("[data-money]").forEach(function (el) {
-    el.onchange = function () {
-      st.money = el.value
-      localStorage.setItem("repshit-money", st.money)
-      paint()
-    }
-  })
+  let moneyEl = document.querySelector("[data-money]")
+  if (moneyEl) moneyEl.onchange = function () {
+    st.money = moneyEl.value
+    localStorage.setItem("repshit-money", st.money)
+    paint()
+  }
 
-  document.querySelectorAll("[data-agent]").forEach(function (el) {
-    el.onchange = function () {
-      st.agent = el.value
-      localStorage.setItem("repshit-agent", st.agent)
-      paint()
-    }
-  })
+  let agentEl = document.querySelector("[data-agent]")
+  if (agentEl) agentEl.onchange = function () {
+    st.agent = agentEl.value
+    localStorage.setItem("repshit-agent", st.agent)
+    paint()
+  }
 
   document.querySelectorAll("[data-tab]").forEach(function (el) {
     el.onclick = function () {
@@ -493,7 +452,7 @@ function hookUp() {
       st.activeBrand = null
       st.showWish = false
       st.spot = null
-      st.pageSize = 48
+      st.pageSize = 36
       paint()
     }
   })
@@ -512,17 +471,14 @@ function hookUp() {
   document.querySelectorAll("[data-spot]").forEach(function (el) {
     el.onclick = function () {
       st.spot = el.getAttribute("data-spot")
-      st.pageSize = 48
+      st.pageSize = 36
       st.tab = "home"
       paint()
     }
   })
 
   document.querySelectorAll("[data-clear-spot]").forEach(function (el) {
-    el.onclick = function () {
-      st.spot = null
-      paint()
-    }
+    el.onclick = function () { st.spot = null; paint() }
   })
 
   document.querySelectorAll("[data-brand]").forEach(function (el) {
@@ -532,23 +488,19 @@ function hookUp() {
       st.cat = "All"
       st.showWish = false
       st.spot = null
-      st.pageSize = 48
+      st.pageSize = 36
       paint()
     }
   })
 
   document.querySelectorAll("[data-clear-brand]").forEach(function (el) {
-    el.onclick = function () {
-      st.activeBrand = null
-      st.cat = "All"
-      paint()
-    }
+    el.onclick = function () { st.activeBrand = null; st.cat = "All"; paint() }
   })
 
   document.querySelectorAll("[data-cat]").forEach(function (el) {
     el.onclick = function () {
       st.cat = el.getAttribute("data-cat") || "All"
-      st.pageSize = 48
+      st.pageSize = 36
       st.spot = null
       if (st.tab == "home") { st.tab = "finds"; st.showWish = false }
       paint()
@@ -574,67 +526,97 @@ function hookUp() {
   })
 
   document.querySelectorAll("[data-close-sheet]").forEach(function (el) {
-    el.onclick = function () {
-      st.sheetItem = null
-      paint()
-    }
+    el.onclick = function () { st.sheetItem = null; paint() }
   })
 
   document.querySelectorAll("[data-more]").forEach(function (el) {
-    el.onclick = function () {
-      st.pageSize = st.pageSize + 48
-      paint()
-    }
+    el.onclick = function () { st.pageSize = st.pageSize + 36; paint() }
   })
 }
 
 function looksCold(it) {
   if (it.winter) return true
-  let n = (it.name || "") + " " + (it.cat || "")
-  return /down|puffer|nuptse|beanie|balaclava|coat|jacket|hoodie|fleece|fur|slipper|winter|thermal|parka|canada goose|moncler|north face|arc.?teryx|wool|knit sweater/i.test(n)
+  return /down|puffer|nuptse|beanie|balaclava|coat|jacket|hoodie|fleece|fur|slipper|winter|thermal|parka|wool|knit sweater/i.test((it.name || "") + " " + (it.cat || ""))
 }
 
 function looksHot(it) {
-  let n = (it.name || "").toLowerCase()
-  return /jordan|dunk|yeezy|travis|hoodie|stussy|chrome|lv |louis|gucci|balenciaga|sp5der|hellstar|corteiz|af1|air force|samba|campus|ugg|moncler|bape/i.test(n) || !!it.deal
+  return !!it.deal || /jordan|dunk|yeezy|travis|hoodie|stussy|chrome|lv |louis|gucci|balenciaga|sp5der|hellstar|corteiz|af1|air force|samba|campus|ugg|moncler|bape/i.test(it.name || "")
 }
 
-;(function () {
+function boot() {
   let data = window.BAG || {}
-  tags = data.brands || []
-  stuff = data.items || []
+  let rawBrands = data.brands || []
+  let rawItems = data.items || []
+  tags = []
+  for (let i = 0; i < rawBrands.length; i++) {
+    let b = rawBrands[i]
+    tags.push({ id: b.i || b.id, name: b.n || b.name, tag: b.t || b.tag })
+  }
+  tags.sort(function (a, b) { return a.name.localeCompare(b.name) })
+  stuff = []
   dealsBag = []
   coldBag = []
   hotBag = []
-  for (let i = 0; i < stuff.length; i++) {
-    if (stuff[i].deal) dealsBag.push(stuff[i])
-    if (looksCold(stuff[i])) coldBag.push(stuff[i])
-    if (looksHot(stuff[i])) hotBag.push(stuff[i])
+  for (let i = 0; i < rawItems.length; i++) {
+    let it = rawItems[i]
+    let row = {
+      id: it.i || it.id,
+      name: it.n || it.name,
+      brand: it.b || it.brand,
+      cat: it.c || it.cat,
+      price: it.p ?? it.price ?? 0,
+      img: (function () {
+        let g = it.g || it.img || ""
+        if (g && g.indexOf("://") < 0) g = "https://" + g
+        return g
+      })(),
+      buy: it.u || it.buy || "",
+      raw: it.r || it.raw || "",
+      batch: it.x || it.batch || "",
+      deal: !!(it.d || it.deal),
+      winter: !!(it.w || it.winter),
+    }
+    stuff.push(row)
+    if (row.deal) dealsBag.push(row)
+    if (looksCold(row)) coldBag.push(row)
+    if (looksHot(row)) hotBag.push(row)
   }
   dealsBag = scramble(dealsBag)
   coldBag = scramble(coldBag)
-  if (hotBag.length < 800) {
-    let extra = scramble(stuff.slice())
-    for (let i = 0; i < extra.length && hotBag.length < 1200; i++) {
-      let ok = true
-      for (let j = 0; j < hotBag.length; j++) if (hotBag[j].id == extra[i].id) { ok = false; break }
-      if (ok) hotBag.push(extra[i])
+  let seenHot = {}
+  for (let i = 0; i < hotBag.length; i++) seenHot[hotBag[i].id] = 1
+  if (hotBag.length < 900) {
+    let extra = scramble(stuff)
+    for (let i = 0; i < extra.length && hotBag.length < 1100; i++) {
+      if (seenHot[extra[i].id]) continue
+      seenHot[extra[i].id] = 1
+      hotBag.push(extra[i])
     }
   } else hotBag = scramble(hotBag)
-  mixedBag = mixCats(stuff)
-  for (let i = 0; i < spotStuff.length; i++) {
-    if (spotStuff[i].id == "winter") {
-      for (let j = 0; j < coldBag.length; j++) if (coldBag[j].img && /jacket|puffer|nuptse|coat|parka/i.test(coldBag[j].name || "")) { spotStuff[i].pic = coldBag[j].img; break }
-      if (!spotStuff[i].pic && coldBag[0]) spotStuff[i].pic = picOf(coldBag[0])
-    }
-    if (spotStuff[i].id == "pop") {
-      for (let j = 0; j < hotBag.length; j++) if (hotBag[j].img && /jordan|dunk|yeezy|travis|shoe|sneaker|af1/i.test(hotBag[j].name || "")) { spotStuff[i].pic = hotBag[j].img; break }
-      if (!spotStuff[i].pic && hotBag[0]) spotStuff[i].pic = picOf(hotBag[0])
-    }
-  }
+  mixedBag = quickMix(stuff)
   if (!stuff.length) {
     document.getElementById("box").textContent = "bag empty lol"
     return
   }
   paint()
-})()
+}
+
+function kickoff() {
+  if (window.BAG && (window.BAG.items || window.BAG.brands)) {
+    boot()
+    return
+  }
+  let box = document.getElementById("box")
+  box.innerHTML = '<div style="padding:24px;color:#8a8a8a">loading finds...</div>'
+  fetch("bag.json")
+    .then(function (r) { return r.json() })
+    .then(function (data) {
+      window.BAG = data
+      boot()
+    })
+    .catch(function () {
+      box.textContent = "couldnt load bag"
+    })
+}
+
+kickoff()
