@@ -5,6 +5,10 @@ let coldBag = []
 let mixedBag = []
 let hotBag = []
 let brandPicMemo = {}
+let creators = []
+let aiMsgs = []
+let aiBusy = false
+let agentOpen = false
 
 let moneyRates = { USD: 1, EUR: 0.92, GBP: 0.79, CAD: 1.36, AUD: 1.52, CNY: 7.2 }
 let moneySym = { USD: "$", EUR: "€", GBP: "£", CAD: "C$", AUD: "A$", CNY: "¥" }
@@ -21,37 +25,79 @@ let st = {
   money: localStorage.getItem("repshit-money") || "USD",
   agent: localStorage.getItem("repshit-agent") || "kakobuy",
   spot: null,
+  theme: localStorage.getItem("repshit-theme") || "dark",
+  aiModel: localStorage.getItem("repshit-ai") || "auto",
 }
 
 let catsTop = ["All","Hoodies","Tops","Jackets","Pants","Shoes","Shorts","Tracksuits","Sweaters","Accessories","Bags","Jewelry","Watches","Home","Tech","Sports","Women"]
+
+let logoStrip = [
+  { id: "mm6", pic: "gfx/brands/maison-margiela.png" },
+  { id: "moncler", pic: "gfx/brands/moncler.png" },
+  { id: "rickowens", pic: "gfx/brands/rick-owens.png" },
+  { id: "stoneisland", pic: "gfx/brands/stone-island.png" },
+  { id: "converse", pic: "gfx/brands/converse.png" },
+  { id: "adidas", pic: "gfx/brands/adidas.png" },
+  { id: "stussy", pic: "gfx/brands/stussy.png" },
+  { id: "vans", pic: "gfx/brands/vans.png" },
+  { id: "newbalance", pic: "gfx/brands/nb.png" },
+  { id: "lacoste", pic: "gfx/brands/lacoste.png" },
+  { id: "prada", pic: "gfx/brands/prada.png" },
+  { id: "balenciaga", pic: "gfx/brands/balenciaga.png" },
+  { id: "chanel", pic: "gfx/brands/chanel.png" },
+  { id: "chromehearts", pic: "gfx/brands/chrome-hearts.png" },
+  { id: "denimtears", pic: "gfx/brands/denim-tears.png" },
+  { id: "dior", pic: "gfx/brands/dior.png" },
+  { id: "lanvin", pic: "gfx/brands/lanvin.png" },
+  { id: "lv", pic: "gfx/brands/louis-vuitton.png" },
+  { id: "loropiana", pic: "gfx/brands/loro-piana.png" },
+]
+
+let catRails = [
+  { id: "Shoes", title: "SHOES", pic: "gfx/cats/shoes.jpg" },
+  { id: "Tops", title: "TOPS", pic: "gfx/cats/tops.jpg" },
+  { id: "Sweaters", title: "SWEATER", pic: "gfx/cats/sweater.jpg" },
+  { id: "Hoodies", title: "HOODIE", pic: "gfx/cats/hoodie.jpg" },
+  { id: "Jackets", title: "JACKET", pic: "gfx/cats/jacket.jpg" },
+  { id: "Shorts", title: "SHORTS", pic: "gfx/cats/shorts.jpg" },
+  { id: "Pants", title: "JEANS", pic: "gfx/cats/jeans.jpg" },
+  { id: "Accessories", title: "ACCESS", pic: "gfx/cats/accessoire.jpg" },
+  { id: "Jewelry", title: "JEWELRY", pic: "gfx/cats/jewlery.jpg" },
+  { id: "Sports", title: "SPORTS", pic: "gfx/cats/sports.jpg" },
+  { id: "Women", title: "WOMEN", pic: "gfx/cats/women.jpg" },
+]
 
 function kakoWrap(raw) {
   return "https://item2.kakobuy.com/item/details?url=" + encodeURIComponent(raw)
 }
 
 let agentGuys = [
-  { id: "kakobuy", name: "KakoBuy", mk: function (raw) { return kakoWrap(raw) } },
-  { id: "cnfans", name: "CNFans", mk: function (raw, meta) {
+  { id: "litbuy", name: "Litbuy", pic: "gfx/agents/litbuy.png", mk: function (raw) { return "https://www.litbuy.com/product?url=" + encodeURIComponent(raw) } },
+  { id: "joyagoo", name: "Joyagoo", pic: "gfx/agents/joyagoo.png", mk: function (raw) { return "https://joyagoo.com/product?url=" + encodeURIComponent(raw) } },
+  { id: "hipobuy", name: "Hipobuy", pic: "gfx/agents/hipobuy.png", mk: function (raw, meta) {
+    if (meta.id) return "https://hipobuy.com/product/" + (meta.platform || "weidian") + "/" + meta.id
+    return "https://hipobuy.com/product?url=" + encodeURIComponent(raw)
+  } },
+  { id: "mulebuy", name: "Mulebuy", pic: "gfx/agents/mulebuy.png", mk: function (raw) { return "https://mulebuy.com/product?url=" + encodeURIComponent(raw) } },
+  { id: "kakobuy", name: "KakoBuy", pic: "gfx/agents/kakobuy.png", mk: function (raw) { return kakoWrap(raw) } },
+  { id: "oopbuy", name: "Oopbuy", pic: "gfx/agents/oopbuy.png", mk: function (raw, meta) {
+    let n = meta.platform == "taobao" || meta.platform == "tmall" ? "2" : meta.platform == "1688" ? "3" : "1"
+    if (meta.id) return "https://oopbuy.com/product/" + n + "/" + meta.id
+    return "https://oopbuy.com/product?url=" + encodeURIComponent(raw)
+  } },
+  { id: "gtbuy", name: "Gtbuy", pic: "gfx/agents/gtbuy.png", mk: function (raw) { return "https://www.gtbuy.com/product?url=" + encodeURIComponent(raw) } },
+  { id: "ossbuy", name: "Ossbuy", pic: "gfx/agents/ossbuy.png", mk: function (raw) { return "https://www.ossbuy.com/product?url=" + encodeURIComponent(raw) } },
+  { id: "cnfans", name: "CNFans", pic: "gfx/agents/cnfans.png", mk: function (raw, meta) {
     if (meta.id && meta.platform == "weidian") return "https://cnfans.com/product?id=" + meta.id + "&shop_type=weidian"
     if (meta.id && (meta.platform == "taobao" || meta.platform == "tmall")) return "https://cnfans.com/product?id=" + meta.id + "&shop_type=taobao"
     if (meta.id && meta.platform == "1688") return "https://cnfans.com/product?id=" + meta.id + "&shop_type=ali_1688"
     return "https://cnfans.com/product?url=" + encodeURIComponent(raw)
   } },
-  { id: "oopbuy", name: "Oopbuy", mk: function (raw, meta) {
-    let n = meta.platform == "taobao" || meta.platform == "tmall" ? "2" : meta.platform == "1688" ? "3" : "1"
-    if (meta.id) return "https://oopbuy.com/product/" + n + "/" + meta.id
-    return "https://oopbuy.com/product?url=" + encodeURIComponent(raw)
-  } },
-  { id: "mulebuy", name: "Mulebuy", mk: function (raw) { return "https://mulebuy.com/product?url=" + encodeURIComponent(raw) } },
-  { id: "sugargoo", name: "Sugargoo", mk: function (raw) { return "https://www.sugargoo.com/index/item/index.html?u=" + encodeURIComponent(raw) } },
-  { id: "hipobuy", name: "Hipobuy", mk: function (raw, meta) {
-    if (meta.id) return "https://hipobuy.com/product/" + (meta.platform || "weidian") + "/" + meta.id
-    return "https://hipobuy.com/product?url=" + encodeURIComponent(raw)
-  } },
-  { id: "lovegobuy", name: "LoveGoBuy", mk: function (raw) { return "https://www.lovegobuy.com/goods/details?url=" + encodeURIComponent(raw) } },
-  { id: "orientdig", name: "Orientdig", mk: function (raw) { return "https://orientdig.com/product?url=" + encodeURIComponent(raw) } },
-  { id: "acbuy", name: "ACBuy", mk: function (raw) { return "https://www.acbuy.com/product?url=" + encodeURIComponent(raw) } },
-  { id: "allchinabuy", name: "AllChinabuy", mk: function (raw) { return "https://www.allchinabuy.com/en/page/buy/?from=search-input&url=" + encodeURIComponent(raw) } },
+  { id: "sugargoo", name: "Sugargoo", pic: "https://unavatar.io/google/sugargoo.com", mk: function (raw) { return "https://www.sugargoo.com/index/item/index.html?u=" + encodeURIComponent(raw) } },
+  { id: "acbuy", name: "ACBuy", pic: "gfx/agents/acbuy.png", mk: function (raw) { return "https://www.acbuy.com/product?url=" + encodeURIComponent(raw) } },
+  { id: "lovegobuy", name: "LoveGoBuy", pic: "https://unavatar.io/google/lovegobuy.com", mk: function (raw) { return "https://www.lovegobuy.com/goods/details?url=" + encodeURIComponent(raw) } },
+  { id: "orientdig", name: "Orientdig", pic: "https://unavatar.io/google/orientdig.com", mk: function (raw) { return "https://orientdig.com/product?url=" + encodeURIComponent(raw) } },
+  { id: "allchinabuy", name: "AllChinabuy", pic: "https://unavatar.io/google/allchinabuy.com", mk: function (raw) { return "https://www.allchinabuy.com/en/page/buy/?from=search-input&url=" + encodeURIComponent(raw) } },
 ]
 
 let spotStuff = [
@@ -84,13 +130,25 @@ function brandTxt(id) {
   return id
 }
 
+function picFast(url, w) {
+  let u = String(url || "")
+  if (!u) return "https://agentlinks.de/categories/accessories.svg"
+  if (u.indexOf("data:") == 0 || u.indexOf("gfx/") == 0) return u
+  let bare = u.replace(/^https?:\/\//, "")
+  return "https://images.weserv.nl/?url=" + encodeURIComponent(bare) + "&w=" + (w || 320) + "&q=68&output=webp&il"
+}
+
 function picOf(it) {
-  if (it && it.img) return it.img
+  if (it && it.img) return picFast(it.img, 320)
   return "https://agentlinks.de/categories/accessories.svg"
 }
 
 function brandPic(id) {
   if (brandPicMemo[id] !== undefined) return brandPicMemo[id]
+  for (let i = 0; i < logoStrip.length; i++) if (logoStrip[i].id == id) {
+    brandPicMemo[id] = logoStrip[i].pic
+    return logoStrip[i].pic
+  }
   let hit = ""
   for (let i = 0; i < stuff.length; i++) if (stuff[i].brand == id && stuff[i].img) { hit = stuff[i].img; break }
   brandPicMemo[id] = hit
@@ -158,13 +216,23 @@ function agentHref(it) {
   return g.mk(raw, metaBits(raw))
 }
 
+function agentGuy() {
+  for (let i = 0; i < agentGuys.length; i++) if (agentGuys[i].id == st.agent) return agentGuys[i]
+  return agentGuys[4]
+}
+
 function agentName() {
-  for (let i = 0; i < agentGuys.length; i++) if (agentGuys[i].id == st.agent) return agentGuys[i].name
-  return "KakoBuy"
+  return agentGuy().name
 }
 
 function dumpWish() {
   localStorage.setItem("repshit-wish", JSON.stringify([...st.wish]))
+}
+
+function applyTheme() {
+  document.documentElement.setAttribute("data-theme", st.theme)
+  let meta = document.querySelector('meta[name="theme-color"]')
+  if (meta) meta.setAttribute("content", st.theme == "light" ? "#f3f3f1" : "#000000")
 }
 
 function popMsg(msg) {
@@ -202,6 +270,24 @@ function quickMix(arr) {
   return out
 }
 
+function blurbOf(it) {
+  if (it && it.desc) return it.desc
+  let bits = [it.name]
+  if (it.seller) bits.push("seller " + it.seller)
+  if (it.rating) bits.push(it.rating + "★")
+  bits.push((it.cat || "find") + " from the bag")
+  return bits.join(" · ")
+}
+
+function copyBits(it) {
+  let raw = grabRaw(it)
+  let meta = metaBits(raw)
+  if (meta.id) return { text: meta.id, kind: "code" }
+  if (raw) return { text: raw, kind: "url" }
+  if (it.buy) return { text: it.buy, kind: "url" }
+  return { text: it.name || "", kind: "name" }
+}
+
 function siftStuff() {
   let list = mixedBag
   if (st.showWish || st.activeBrand || st.cat != "All" || st.q.trim()) {
@@ -212,7 +298,7 @@ function siftStuff() {
       if (st.showWish && !st.wish.has(it.id)) continue
       if (st.activeBrand && it.brand != st.activeBrand) continue
       if (st.cat != "All" && it.cat != st.cat) continue
-      if (q && (it.name || "").toLowerCase().indexOf(q) < 0 && brandTxt(it.brand).toLowerCase().indexOf(q) < 0 && String(it.cat).toLowerCase().indexOf(q) < 0) continue
+      if (q && (it.name || "").toLowerCase().indexOf(q) < 0 && brandTxt(it.brand).toLowerCase().indexOf(q) < 0 && String(it.cat).toLowerCase().indexOf(q) < 0 && String(it.desc || "").toLowerCase().indexOf(q) < 0) continue
       list.push(it)
     }
   }
@@ -225,8 +311,11 @@ function tinySvg(which) {
     brands: '<path d="M5 7h14v3H5V7Zm0 5h6v7H5v-7Zm8 0h6v7h-6v-7Z" fill="currentColor"/>',
     finds: '<path d="M4 6h16v3H4V6Zm0 5h10v8H4v-8Zm12 0h4v8h-4v-8Z" fill="currentColor"/>',
     tools: '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L4 17l3 3 5.3-5.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.5-2.5 2.5-2.5Z" fill="currentColor"/>',
+    ai: '<path d="M12 3l1.8 4.8L19 9.5l-4.2 2.7L16 17l-4-2.6L8 17l1.2-4.8L5 9.5l5.2-1.7L12 3Z" fill="currentColor"/>',
     search: '<path d="M10.5 3a7.5 7.5 0 1 1 0 15 7.5 7.5 0 0 1 0-15Zm0 2a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11Zm7.2 11.1 2.8 2.8-1.4 1.4-2.8-2.8 1.4-1.4Z" fill="currentColor"/>',
     back: '<path d="M14 5 7 12l7 7 1.4-1.4L9.8 12l5.6-5.6L14 5Z" fill="currentColor"/>',
+    sun: '<path d="M12 4.5V2m0 20v-2.5M4.5 12H2m20 0h-2.5M5.6 5.6 4 4m16 16-1.6-1.6M18.4 5.6 20 4M4 20l1.6-1.6M12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8Z" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/>',
+    moon: '<path d="M19 13.5A7.5 7.5 0 1 1 10.5 5 6 6 0 0 0 19 13.5Z" fill="currentColor"/>',
   }
   return '<svg viewBox="0 0 24 24">' + (paths[which] || "") + "</svg>"
 }
@@ -256,18 +345,19 @@ function moneyPick() {
   let keys = Object.keys(moneyRates)
   for (let i = 0; i < keys.length; i++) {
     let k = keys[i]
-    h += '<option value="' + k + '"' + (st.money == k ? " selected" : "") + ">us " + k + "</option>"
+    h += '<option value="' + k + '"' + (st.money == k ? " selected" : "") + ">" + k + "</option>"
   }
   return h + "</select>"
 }
 
 function agentPick() {
-  let h = '<select class="agent-pick" data-agent>'
+  let g = agentGuy()
+  let h = '<div class="agent-dd"><button class="agent-btn" data-agent-toggle type="button"><img src="' + freakAttr(g.pic) + '" alt=""/><em>' + freakAttr(g.name) + '</em></button><div class="agent-menu' + (agentOpen ? " open" : "") + '" data-agent-menu>'
   for (let i = 0; i < agentGuys.length; i++) {
-    let g = agentGuys[i]
-    h += '<option value="' + g.id + '"' + (st.agent == g.id ? " selected" : "") + ">" + g.name + "</option>"
+    let x = agentGuys[i]
+    h += '<button class="agent-opt ' + (st.agent == x.id ? "on" : "") + '" data-agent-pick="' + x.id + '" type="button"><img src="' + freakAttr(x.pic) + '" alt="" loading="lazy"/><span>' + freakAttr(x.name) + "</span></button>"
   }
-  return h + "</select>"
+  return h + "</div></div>"
 }
 
 function spotRow() {
@@ -278,6 +368,39 @@ function spotRow() {
     h += '<button class="spot-card" data-spot="' + s.id + '"><div class="bg" style="' + bgStyle + '"></div><div class="glow" style="background:' + s.tint + '"></div><div class="txt"><strong>' + s.title + '</strong><span class="spot-go">Open category →</span></div></button>'
   }
   return h + "</div>"
+}
+
+function logoRow() {
+  let h = '<div class="logo-strip">'
+  for (let i = 0; i < logoStrip.length; i++) {
+    let b = logoStrip[i]
+    h += '<button class="logo-pill" data-brand="' + freakAttr(b.id) + '"><img src="' + freakAttr(b.pic) + '" alt="" loading="lazy" decoding="async"/></button>'
+  }
+  return h + "</div>"
+}
+
+function creatorRow() {
+  if (!creators.length) return ""
+  let h = '<section class="section"><div class="section-head"><h2>Top creators</h2><span class="linkish">tiktok / yt</span></div><div class="creator-row">'
+  for (let i = 0; i < creators.length; i++) {
+    let c = creators[i]
+    h += '<a class="creator-card" href="' + freakAttr(c.href) + '" target="_blank" rel="noopener"><div class="ava"><img src="' + freakAttr(c.pic) + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"/></div><small>' + freakAttr(c.name) + "</small></a>"
+  }
+  return h + "</div></section>"
+}
+
+function railBits() {
+  let h = ""
+  for (let i = 0; i < catRails.length; i++) {
+    let r = catRails[i]
+    let pool = []
+    for (let j = 0; j < mixedBag.length && pool.length < 10; j++) if (mixedBag[j].cat == r.id) pool.push(mixedBag[j])
+    if (!pool.length) continue
+    h += '<section class="section"><div class="cat-rail"><button class="rail-banner" data-cat="' + freakAttr(r.id) + '"><div class="bg" style="background-image:url(\'' + freakAttr(r.pic) + '\')"></div><div class="shade"></div><div class="txt"><strong>' + freakAttr(r.title) + '</strong><span class="go">VIEW ALL</span></div></button><div class="rail-cards">'
+    for (let k = 0; k < pool.length; k++) h += cardBit(pool[k])
+    h += "</div></div></section>"
+  }
+  return h
 }
 
 function spotInside() {
@@ -307,20 +430,21 @@ function homeBits() {
       if (brandPic(tags[i].id) && topBrands.indexOf(tags[i]) < 0) topBrands.push(tags[i])
     }
   }
-  let fresh = mixedBag.slice(0, 24)
-  let dealRow = dealsBag.slice(0, 20)
-  let coldRow = coldBag.slice(0, 20)
-  let h = spotRow() + catRow()
+  let fresh = mixedBag.slice(0, 18)
+  let dealRow = dealsBag.slice(0, 16)
+  let h = spotRow() + catRow() + logoRow() + creatorRow()
   h += '<section class="section"><div class="section-head"><h2>Brands</h2><button class="linkish" data-tab="brands">See all</button></div><div class="brand-strip">'
   for (let i = 0; i < topBrands.length; i++) {
     let b = topBrands[i]
-    h += '<button class="brand-pill" data-brand="' + freakAttr(b.id) + '"><div class="brand-avatar"><img src="' + freakAttr(brandPic(b.id)) + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"/></div><small>' + freakAttr(b.name) + "</small></button>"
+    let thumb = brandPic(b.id)
+    let src = thumb.indexOf("gfx/") == 0 ? thumb : picFast(thumb, 160)
+    h += '<button class="brand-pill" data-brand="' + freakAttr(b.id) + '"><div class="brand-avatar"><img src="' + freakAttr(src) + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"/></div><small>' + freakAttr(b.name) + "</small></button>"
   }
   h += '</div></section><section class="section"><div class="section-head"><h2>Deals</h2><button class="linkish" data-tab="finds">Shop</button></div><div class="product-row">'
   for (let i = 0; i < dealRow.length; i++) h += cardBit(dealRow[i])
-  h += '</div></section><section class="section"><div class="section-head"><h2>Winter</h2></div><div class="product-row">'
-  for (let i = 0; i < coldRow.length; i++) h += cardBit(coldRow[i])
-  h += '</div></section><section class="section"><div class="section-head"><h2>Fresh</h2><button class="linkish" data-tab="finds">All ' + stuff.length + '</button></div><div class="grid-products">'
+  h += "</div></section>"
+  h += railBits()
+  h += '<section class="section"><div class="section-head"><h2>Fresh</h2><button class="linkish" data-tab="finds">All ' + stuff.length + '</button></div><div class="grid-products">'
   for (let i = 0; i < fresh.length; i++) h += cardBit(fresh[i])
   return h + "</div></section>"
 }
@@ -339,12 +463,13 @@ function brandsBits() {
     if (list.length > shown.length) h += '<button class="load-more" data-more>Show more (' + (list.length - shown.length) + " left)</button>"
     return h
   }
-  let list = tags
-  let h = '<div class="section-head"><h2>Brands</h2><span class="linkish">' + list.length + '</span></div><div class="brand-grid">'
-  for (let i = 0; i < list.length; i++) {
-    let b = list[i]
+  let h = logoRow()
+  h += '<div class="section-head"><h2>Brands</h2><span class="linkish">' + tags.length + '</span></div><div class="brand-grid">'
+  for (let i = 0; i < tags.length; i++) {
+    let b = tags[i]
     let thumb = brandPic(b.id)
-    h += '<button class="brand-tile" data-brand="' + freakAttr(b.id) + '">' + (thumb ? ('<div class="thumb-sm"><img src="' + freakAttr(thumb) + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"/></div>') : ('<div class="letter">' + freakAttr((b.name || "?").slice(0, 1)) + "</div>")) + '<div class="name">' + freakAttr(b.name) + "</div></button>"
+    let src = thumb ? (thumb.indexOf("gfx/") == 0 ? thumb : picFast(thumb, 120)) : ""
+    h += '<button class="brand-tile" data-brand="' + freakAttr(b.id) + '">' + (src ? ('<div class="thumb-sm"><img src="' + freakAttr(src) + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"/></div>') : ('<div class="letter">' + freakAttr((b.name || "?").slice(0, 1)) + "</div>")) + '<div class="name">' + freakAttr(b.name) + "</div></button>"
   }
   return h + "</div>"
 }
@@ -376,6 +501,29 @@ function toolsBits() {
   return h + "</div>"
 }
 
+function aiBits() {
+  let mods = (window.repBrain && window.repBrain.mods) || [{ id: "auto", label: "au.c", group: "AUTO" }]
+  let h = '<div class="ai-wrap"><div class="ai-head"><h2>rep brain</h2><select class="ai-mods" data-ai-model>'
+  let last = ""
+  for (let i = 0; i < mods.length; i++) {
+    let m = mods[i]
+    if (m.group != last) {
+      if (last) h += "</optgroup>"
+      h += '<optgroup label="' + freakAttr(m.group) + '">'
+      last = m.group
+    }
+    h += '<option value="' + freakAttr(m.id) + '"' + (st.aiModel == m.id ? " selected" : "") + ">" + freakAttr(m.label) + "</option>"
+  }
+  if (last) h += "</optgroup>"
+  h += '</select></div><div class="ai-log" id="ai-log">'
+  if (!aiMsgs.length) h += '<div class="ai-empty"><strong>What can I help with?</strong>finds, agents, where buttons live, whatever</div>'
+  for (let i = 0; i < aiMsgs.length; i++) {
+    h += '<div class="ai-bubble ' + (aiMsgs[i].role == "user" ? "me" : "bot") + '">' + freakAttr(aiMsgs[i].content) + "</div>"
+  }
+  h += '</div><div class="ai-compose"><input id="ai-q" placeholder="Ask anything" ' + (aiBusy ? "disabled" : "") + '/><button data-ai-send ' + (aiBusy ? "disabled" : "") + ">↑</button></div></div>"
+  return h
+}
+
 function likeRow(it) {
   let pool = []
   for (let i = 0; i < mixedBag.length && pool.length < 10; i++) {
@@ -396,18 +544,49 @@ function sheetBits() {
   let it = st.sheetItem
   let buy = agentHref(it)
   let wished = st.wish.has(it.id)
-  let h = '<div class="sheet open" id="sheet"><div class="sheet-bg" data-close-sheet></div><div class="sheet-panel"><div class="sheet-handle"></div><div class="sheet-head"><div><p>' + freakAttr(brandTxt(it.brand)) + " - " + freakAttr(it.cat) + "</p><h2>" + freakAttr(it.name) + '</h2></div><button class="icon-btn" data-close-sheet>✕</button></div><div class="detail-swatch"><span class="heart ' + (wished ? "on" : "") + '" data-wish="' + freakAttr(it.id) + '">' + (wished ? "♥" : "♡") + '</span><img src="' + freakAttr(picOf(it)) + '" alt="" decoding="async" referrerpolicy="no-referrer"/></div><div class="price-lg">' + cash(it.price) + "</div>"
+  let copy = copyBits(it)
+  let h = '<div class="sheet open" id="sheet"><div class="sheet-bg" data-close-sheet></div><div class="sheet-panel"><div class="sheet-handle"></div><div class="sheet-head"><div><p>' + freakAttr(brandTxt(it.brand)) + " - " + freakAttr(it.cat) + "</p><h2>" + freakAttr(it.name) + '</h2></div><button class="icon-btn" data-close-sheet>✕</button></div><div class="detail-swatch"><span class="heart ' + (wished ? "on" : "") + '" data-wish="' + freakAttr(it.id) + '">' + (wished ? "♥" : "♡") + '</span><img src="' + freakAttr(picFast(it.img, 720)) + '" alt="" decoding="async" referrerpolicy="no-referrer"/></div><div class="price-lg">' + cash(it.price) + '</div><p class="item-blurb">' + freakAttr(blurbOf(it)) + "</p>"
   if (buy) h += '<a class="buy-big" href="' + freakAttr(buy) + '" target="_blank" rel="noopener">Purchase via ' + freakAttr(agentName()) + "</a>"
   else h += '<div class="empty" style="padding:10px 0">no buy link</div>'
+  h += '<button class="copy-big" data-copy-item type="button">Copy item ' + (copy.kind == "code" ? "code" : "link") + "</button>"
   h += likeRow(it)
   return h + "</div></div>"
 }
 
 function paint() {
+  applyTheme()
   let root = document.getElementById("box")
-  let body = st.tab == "home" ? homeBits() : st.tab == "brands" ? brandsBits() : st.tab == "finds" ? findsBits() : toolsBits()
-  root.innerHTML = '<div class="app-shell"><div class="topbar"><div class="brand-mark">rep <span>shit</span></div><div class="top-actions">' + moneyPick() + agentPick() + '<button class="icon-btn ' + (st.showWish ? "on" : "") + '" data-wish-toggle>♥</button></div></div><div class="search-wrap"><div class="search-box">' + tinySvg("search") + '<input id="q" value="' + freakAttr(st.q) + '" placeholder="Search for products..."/></div></div><main class="view" id="view">' + body + '</main><nav class="tabbar"><button class="tab ' + (st.tab == "home" ? "on" : "") + '" data-tab="home">' + tinySvg("home") + "<span>Home</span></button><button class=\"tab " + (st.tab == "brands" ? "on" : "") + '" data-tab="brands">' + tinySvg("brands") + "<span>Brands</span></button><button class=\"tab " + (st.tab == "finds" ? "on" : "") + '" data-tab="finds">' + tinySvg("finds") + "<span>Finds</span></button><button class=\"tab " + (st.tab == "tools" ? "on" : "") + '" data-tab="tools">' + tinySvg("tools") + "<span>Tools</span></button></nav></div>" + sheetBits() + '<div class="toast" id="toast"></div>'
+  let body = st.tab == "home" ? homeBits() : st.tab == "brands" ? brandsBits() : st.tab == "finds" ? findsBits() : st.tab == "ai" ? aiBits() : toolsBits()
+  root.innerHTML = '<div class="app-shell"><div class="topbar"><div class="brand-mark">rep <span>shit</span></div><div class="top-actions">' + moneyPick() + agentPick() + '<button class="icon-btn" data-theme-toggle title="theme">' + tinySvg(st.theme == "dark" ? "sun" : "moon") + '</button><button class="icon-btn ' + (st.showWish ? "on" : "") + '" data-wish-toggle>♥</button></div></div><div class="search-wrap"><div class="search-box">' + tinySvg("search") + '<input id="q" value="' + freakAttr(st.q) + '" placeholder="Search here you fucking dipshit"/></div></div><main class="view" id="view">' + body + '</main><nav class="tabbar"><button class="tab ' + (st.tab == "home" ? "on" : "") + '" data-tab="home">' + tinySvg("home") + "<span>Home</span></button><button class=\"tab " + (st.tab == "brands" ? "on" : "") + '" data-tab="brands">' + tinySvg("brands") + "<span>Brands</span></button><button class=\"tab " + (st.tab == "finds" ? "on" : "") + '" data-tab="finds">' + tinySvg("finds") + "<span>Finds</span></button><button class=\"tab " + (st.tab == "ai" ? "on" : "") + '" data-tab="ai">' + tinySvg("ai") + "<span>AI</span></button><button class=\"tab " + (st.tab == "tools" ? "on" : "") + '" data-tab="tools">' + tinySvg("tools") + "<span>Tools</span></button></nav></div>" + sheetBits() + '<div class="toast" id="toast"></div>'
   hookUp()
+}
+
+function sendAi() {
+  if (aiBusy) return
+  let input = document.getElementById("ai-q")
+  if (!input) return
+  let text = input.value.trim()
+  if (!text) return
+  aiMsgs.push({ role: "user", content: text })
+  input.value = ""
+  aiBusy = true
+  paint()
+  let asker = window.repBrain && window.repBrain.ask
+  if (!asker) {
+    aiMsgs.push({ role: "assistant", content: "brain script missing lol" })
+    aiBusy = false
+    paint()
+    return
+  }
+  asker(st.aiModel, aiMsgs).then(function (reply) {
+    aiMsgs.push({ role: "assistant", content: reply || "empty brain" })
+    aiBusy = false
+    paint()
+  }).catch(function () {
+    aiMsgs.push({ role: "assistant", content: "nah that failed" })
+    aiBusy = false
+    paint()
+  })
 }
 
 function hookUp() {
@@ -439,12 +618,38 @@ function hookUp() {
     paint()
   }
 
-  let agentEl = document.querySelector("[data-agent]")
-  if (agentEl) agentEl.onchange = function () {
-    st.agent = agentEl.value
-    localStorage.setItem("repshit-agent", st.agent)
-    paint()
-  }
+  document.querySelectorAll("[data-theme-toggle]").forEach(function (el) {
+    el.onclick = function () {
+      st.theme = st.theme == "dark" ? "light" : "dark"
+      localStorage.setItem("repshit-theme", st.theme)
+      paint()
+    }
+  })
+
+  document.querySelectorAll("[data-agent-toggle]").forEach(function (el) {
+    el.onclick = function (e) {
+      e.stopPropagation()
+      agentOpen = !agentOpen
+      paint()
+    }
+  })
+
+  document.querySelectorAll("[data-agent-pick]").forEach(function (el) {
+    el.onclick = function () {
+      st.agent = el.getAttribute("data-agent-pick")
+      localStorage.setItem("repshit-agent", st.agent)
+      agentOpen = false
+      paint()
+    }
+  })
+
+  document.addEventListener("click", function closeAgent(e) {
+    if (!agentOpen) return
+    if (e.target.closest && e.target.closest(".agent-dd")) return
+    agentOpen = false
+    let menu = document.querySelector("[data-agent-menu]")
+    if (menu) menu.classList.remove("open")
+  }, { once: true })
 
   document.querySelectorAll("[data-tab]").forEach(function (el) {
     el.onclick = function () {
@@ -453,6 +658,7 @@ function hookUp() {
       st.showWish = false
       st.spot = null
       st.pageSize = 36
+      agentOpen = false
       paint()
     }
   })
@@ -532,6 +738,32 @@ function hookUp() {
   document.querySelectorAll("[data-more]").forEach(function (el) {
     el.onclick = function () { st.pageSize = st.pageSize + 36; paint() }
   })
+
+  document.querySelectorAll("[data-copy-item]").forEach(function (el) {
+    el.onclick = function () {
+      if (!st.sheetItem) return
+      let c = copyBits(st.sheetItem)
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(c.text).then(function () { popMsg("copied " + c.kind) }).catch(function () { popMsg("copy failed") })
+      } else {
+        popMsg(c.text.slice(0, 28))
+      }
+    }
+  })
+
+  let aiModel = document.querySelector("[data-ai-model]")
+  if (aiModel) aiModel.onchange = function () {
+    st.aiModel = aiModel.value
+    localStorage.setItem("repshit-ai", st.aiModel)
+  }
+
+  document.querySelectorAll("[data-ai-send]").forEach(function (el) {
+    el.onclick = sendAi
+  })
+  let aiQ = document.getElementById("ai-q")
+  if (aiQ) aiQ.onkeydown = function (e) {
+    if (e.key == "Enter") sendAi()
+  }
 }
 
 function looksCold(it) {
@@ -544,6 +776,7 @@ function looksHot(it) {
 }
 
 function boot() {
+  applyTheme()
   let data = window.BAG || {}
   let rawBrands = data.brands || []
   let rawItems = data.items || []
@@ -575,6 +808,9 @@ function boot() {
       batch: it.x || it.batch || "",
       deal: !!(it.d || it.deal),
       winter: !!(it.w || it.winter),
+      desc: it.s || it.desc || "",
+      seller: it.z || it.seller || "",
+      rating: it.y || it.rating || 0,
     }
     stuff.push(row)
     if (row.deal) dealsBag.push(row)
@@ -602,21 +838,19 @@ function boot() {
 }
 
 function kickoff() {
-  if (window.BAG && (window.BAG.items || window.BAG.brands)) {
-    boot()
-    return
-  }
+  applyTheme()
   let box = document.getElementById("box")
   box.innerHTML = '<div style="padding:24px;color:#8a8a8a">loading finds...</div>'
-  fetch("bag.json")
-    .then(function (r) { return r.json() })
-    .then(function (data) {
-      window.BAG = data
-      boot()
-    })
-    .catch(function () {
-      box.textContent = "couldnt load bag"
-    })
+  Promise.all([
+    fetch("bag.json").then(function (r) { return r.json() }),
+    fetch("creators.json").then(function (r) { return r.ok ? r.json() : [] }).catch(function () { return [] }),
+  ]).then(function (pair) {
+    window.BAG = pair[0]
+    creators = pair[1] || []
+    boot()
+  }).catch(function () {
+    box.textContent = "couldnt load bag"
+  })
 }
 
 kickoff()
