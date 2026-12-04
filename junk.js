@@ -62,18 +62,18 @@ let agentGuys = [
 ]
 
 let spotStuff = [
-  { id: "winter", title: "Best Winter Finds", tint: "radial-gradient(circle at 30% 20%,#3b82f6 0%,transparent 55%),linear-gradient(160deg,#0a1628,#000)", pic: "" },
-  { id: "bf", title: "Black Friday Offers", tint: "radial-gradient(circle at 70% 30%,#ef4444 0%,transparent 50%),linear-gradient(160deg,#2a0a0a,#000)", pic: "" },
-  { id: "yt", title: "YouTube Videos", tint: "radial-gradient(circle at 40% 40%,#ff0033 0%,transparent 50%),linear-gradient(160deg,#1a0508,#000)", pic: "" },
-  { id: "tut", title: "Buy Tutorial", tint: "radial-gradient(circle at 60% 25%,#2563eb 0%,transparent 55%),linear-gradient(160deg,#071428,#000)", pic: "" },
-  { id: "pop", title: "Popular Items", tint: "radial-gradient(circle at 50% 20%,#60a5fa 0%,transparent 45%),linear-gradient(160deg,#0b1220,#000)", pic: "" },
-]
-
-let ytBits = [
-  { name: "how to order w/ agent", href: "https://www.youtube.com/results?search_query=how+to+order+kakobuy+reps" },
-  { name: "qc tips", href: "https://www.youtube.com/results?search_query=rep+qc+guide" },
-  { name: "shipping haul", href: "https://www.youtube.com/results?search_query=kakobuy+haul" },
-  { name: "agentlinks videos", href: "https://agentlinks.de/en/youtube-videos" },
+  {
+    id: "winter",
+    title: "Best Winter Finds",
+    tint: "linear-gradient(180deg,rgba(0,0,0,.05) 0%,rgba(5,20,45,.45) 40%,rgba(0,0,0,.88) 100%)",
+    pic: "",
+  },
+  {
+    id: "pop",
+    title: "Popular Items",
+    tint: "linear-gradient(180deg,rgba(0,0,0,.05) 0%,rgba(15,25,50,.42) 38%,rgba(0,0,0,.9) 100%)",
+    pic: "",
+  },
 ]
 
 function freakAttr(s) {
@@ -304,13 +304,15 @@ function agentPick() {
 }
 
 function spotRow() {
-  if (!spotStuff[0].pic && coldBag[0]) spotStuff[0].pic = picOf(coldBag[0])
-  if (!spotStuff[1].pic && dealsBag[0]) spotStuff[1].pic = picOf(dealsBag[0])
-  if (!spotStuff[4].pic && hotBag[0]) spotStuff[4].pic = picOf(hotBag[0])
+  for (let i = 0; i < spotStuff.length; i++) {
+    if (spotStuff[i].id == "winter" && coldBag[0] && coldBag[0].img) spotStuff[i].pic = coldBag[0].img
+    if (spotStuff[i].id == "pop" && hotBag[3] && hotBag[3].img) spotStuff[i].pic = hotBag[3].img
+    else if (spotStuff[i].id == "pop" && hotBag[0] && hotBag[0].img) spotStuff[i].pic = hotBag[0].img
+  }
   let h = '<div class="spot-row">'
   for (let i = 0; i < spotStuff.length; i++) {
     let s = spotStuff[i]
-    let bgStyle = "background-color:#111;"
+    let bgStyle = "background-color:#0b0b0b;"
     if (s.pic) bgStyle += "background-image:url('" + freakAttr(s.pic) + "');background-size:cover;background-position:center;"
     h += '<button class="spot-card" data-spot="' + s.id + '"><div class="bg" style="' + bgStyle + '"></div><div class="glow" style="background:' + s.tint + '"></div><div class="txt"><strong>' + s.title + '</strong><span class="spot-go">Open category →</span></div></button>'
   }
@@ -321,35 +323,14 @@ function spotInside() {
   let id = st.spot
   let title = "Category"
   for (let i = 0; i < spotStuff.length; i++) if (spotStuff[i].id == id) title = spotStuff[i].title
-  let h = '<div class="back-row"><button data-clear-spot>' + tinySvg("back") + "</button><div><strong>" + freakAttr(title) + "</strong></div></div>"
-
-  if (id == "yt") {
-    h += '<div class="yt-list">'
-    for (let i = 0; i < ytBits.length; i++) {
-      h += '<a class="yt-row" href="' + freakAttr(ytBits[i].href) + '" target="_blank" rel="noopener"><span>' + freakAttr(ytBits[i].name) + "</span><em>Open →</em></a>"
-    }
-    h += '<a class="yt-row" href="https://agentlinks.de/en/youtube-videos" target="_blank" rel="noopener"><span>all agentlinks videos</span><em>Open →</em></a>'
-    return h + "</div>"
-  }
-
-  if (id == "tut") {
-    h += '<div class="guide-box"><h3>1. pick a find</h3><p>open any item and hit purchase with your selected agent up top</p></div>'
-    h += '<div class="guide-box"><h3>2. pay the agent</h3><p>they buy it from weidian/taobao and hold it in the warehouse</p></div>'
-    h += '<div class="guide-box"><h3>3. qc then ship</h3><p>check photos, submit a parcel, wait for the haul</p></div>'
-    h += '<div class="guide-box"><h3>full guide</h3><p><a href="https://agentlinks.de/en" target="_blank" rel="noopener">open agentlinks tutorial →</a></p></div>'
-    return h
-  }
-
-  let list = []
-  if (id == "winter") list = coldBag
-  else if (id == "bf") list = dealsBag
-  else list = hotBag
+  let h = '<div class="back-row"><button data-clear-spot>' + tinySvg("back") + '</button><div><strong>' + freakAttr(title) + '</strong><div style="color:var(--mute);font-size:12px">' + (id == "winter" ? coldBag.length : hotBag.length) + " finds</div></div></div>"
+  let list = id == "winter" ? coldBag : hotBag
   if (!list.length) return h + '<div class="empty">nothing here</div>'
   let shown = list.slice(0, st.pageSize)
   h += '<div class="grid-products">'
   for (let i = 0; i < shown.length; i++) h += cardBit(shown[i])
   h += "</div>"
-  if (list.length > shown.length) h += '<button class="btn load-more" data-more>Show more (' + (list.length - shown.length) + " left)</button>"
+  if (list.length > shown.length) h += '<button class="load-more" data-more>Show more (' + (list.length - shown.length) + " left)</button>"
   return h
 }
 
@@ -358,9 +339,9 @@ function homeBits() {
   let topBrands = []
   for (let i = 0; i < tags.length; i++) if (brandPic(tags[i].id)) topBrands.push(tags[i])
   topBrands = scramble(topBrands).slice(0, 18)
-  let fresh = mixedBag.slice(0, 24)
-  let dealRow = scramble(dealsBag).slice(0, 24)
-  let coldRow = scramble(coldBag).slice(0, 24)
+  let fresh = mixedBag.slice(0, 36)
+  let dealRow = scramble(dealsBag).slice(0, 36)
+  let coldRow = scramble(coldBag).slice(0, 36)
   let h = spotRow() + catRow()
   h += '<section class="section"><div class="section-head"><h2>Brands</h2><button class="linkish" data-tab="brands">See all</button></div><div class="brand-strip">'
   for (let i = 0; i < topBrands.length; i++) {
@@ -607,20 +588,50 @@ function hookUp() {
   })
 }
 
+function looksCold(it) {
+  if (it.winter) return true
+  let n = (it.name || "") + " " + (it.cat || "")
+  return /down|puffer|nuptse|beanie|balaclava|coat|jacket|hoodie|fleece|fur|slipper|winter|thermal|parka|canada goose|moncler|north face|arc.?teryx|wool|knit sweater/i.test(n)
+}
+
+function looksHot(it) {
+  let n = (it.name || "").toLowerCase()
+  return /jordan|dunk|yeezy|travis|hoodie|stussy|chrome|lv |louis|gucci|balenciaga|sp5der|hellstar|corteiz|af1|air force|samba|campus|ugg|moncler|bape/i.test(n) || !!it.deal
+}
+
 ;(function () {
   let data = window.BAG || {}
   tags = data.brands || []
   stuff = data.items || []
   dealsBag = []
   coldBag = []
+  hotBag = []
   for (let i = 0; i < stuff.length; i++) {
     if (stuff[i].deal) dealsBag.push(stuff[i])
-    if (stuff[i].winter) coldBag.push(stuff[i])
+    if (looksCold(stuff[i])) coldBag.push(stuff[i])
+    if (looksHot(stuff[i])) hotBag.push(stuff[i])
   }
   dealsBag = scramble(dealsBag)
   coldBag = scramble(coldBag)
+  if (hotBag.length < 800) {
+    let extra = scramble(stuff.slice())
+    for (let i = 0; i < extra.length && hotBag.length < 1200; i++) {
+      let ok = true
+      for (let j = 0; j < hotBag.length; j++) if (hotBag[j].id == extra[i].id) { ok = false; break }
+      if (ok) hotBag.push(extra[i])
+    }
+  } else hotBag = scramble(hotBag)
   mixedBag = mixCats(stuff)
-  hotBag = scramble(stuff.slice()).slice(0, 400)
+  for (let i = 0; i < spotStuff.length; i++) {
+    if (spotStuff[i].id == "winter") {
+      for (let j = 0; j < coldBag.length; j++) if (coldBag[j].img && /jacket|puffer|nuptse|coat|parka/i.test(coldBag[j].name || "")) { spotStuff[i].pic = coldBag[j].img; break }
+      if (!spotStuff[i].pic && coldBag[0]) spotStuff[i].pic = picOf(coldBag[0])
+    }
+    if (spotStuff[i].id == "pop") {
+      for (let j = 0; j < hotBag.length; j++) if (hotBag[j].img && /jordan|dunk|yeezy|travis|shoe|sneaker|af1/i.test(hotBag[j].name || "")) { spotStuff[i].pic = hotBag[j].img; break }
+      if (!spotStuff[i].pic && hotBag[0]) spotStuff[i].pic = picOf(hotBag[0])
+    }
+  }
   if (!stuff.length) {
     document.getElementById("box").textContent = "bag empty lol"
     return

@@ -56,10 +56,10 @@ svg{width:18px;height:18px;flex:0 0 auto;display:block}
 
 .spot-row{display:flex;gap:10px;overflow-x:auto;padding:4px 0 14px;scrollbar-width:none}
 .spot-row::-webkit-scrollbar{display:none}
-.spot-card{flex:0 0 72%;max-width:280px;min-height:148px;border-radius:16px;border:1px solid var(--line);overflow:hidden;position:relative;text-align:left;background:#0b0b0b}
-.spot-card .bg{position:absolute;inset:0;background-size:cover;background-position:center;opacity:.55}
-.spot-card .glow{position:absolute;inset:0;background:linear-gradient(180deg,transparent 20%,rgba(0,0,0,.92) 100%)}
-.spot-card .txt{position:relative;z-index:1;padding:14px;display:flex;flex-direction:column;justify-content:flex-end;min-height:148px;gap:10px}
+.spot-card{flex:0 0 78%;max-width:320px;min-height:168px;border-radius:16px;border:1px solid var(--line);overflow:hidden;position:relative;text-align:left;background:#0b0b0b}
+.spot-card .bg{position:absolute;inset:0;background-size:cover;background-position:center;filter:saturate(1.1) contrast(1.05);transform:scale(1.04)}
+.spot-card .glow{position:absolute;inset:0}
+.spot-card .txt{position:relative;z-index:1;padding:14px;display:flex;flex-direction:column;justify-content:flex-end;min-height:168px;gap:10px}
 .spot-card strong{font-size:16px;letter-spacing:-.02em}
 .spot-go{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px;border-radius:8px;border:1px solid rgba(255,255,255,.35);background:rgba(0,0,0,.65);font-size:11px;font-weight:700;width:max-content}
 
