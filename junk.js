@@ -130,17 +130,30 @@ function brandTxt(id) {
   return id
 }
 
-function picFast(url, w) {
-  let u = String(url || "")
-  if (!u) return "https://agentlinks.de/categories/accessories.svg"
-  if (u.indexOf("data:") == 0 || u.indexOf("gfx/") == 0) return u
-  let bare = u.replace(/^https?:\/\//, "")
-  return "https://images.weserv.nl/?url=" + encodeURIComponent(bare) + "&w=" + (w || 320) + "&q=68&output=webp&il"
+function rawPic(url) {
+  let u = String(url || "").trim()
+  if (!u) return ""
+  if (u.indexOf("data:") == 0 || u.indexOf("gfx/") == 0 || u.indexOf("blob:") == 0) return u
+  if (u.indexOf("//") == 0) return "https:" + u
+  if (u.indexOf("://") < 0) u = "https://" + u
+  return u
+}
+
+function picFast(url) {
+  let u = rawPic(url)
+  if (u) return u
+  return "https://agentlinks.de/categories/accessories.svg"
 }
 
 function picOf(it) {
-  if (it && it.img) return picFast(it.img, 320)
+  if (it && it.img) return picFast(it.img)
   return "https://agentlinks.de/categories/accessories.svg"
+}
+
+function imgTag(src, extra) {
+  let s = freakAttr(src)
+  let fb = "https://agentlinks.de/categories/accessories.svg"
+  return '<img src="' + s + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src=\'' + fb + '\'"' + (extra || "") + "/>"
 }
 
 function brandPic(id) {
@@ -323,12 +336,12 @@ function tinySvg(which) {
 function cardBit(it) {
   let wishOn = st.wish.has(it.id) ? "on" : ""
   let tag = it.deal ? '<span class="tag">DEAL</span>' : (it.batch ? ('<span class="tag">' + freakAttr(it.batch) + "</span>") : "")
-  return '<button class="product-card" data-open="' + freakAttr(it.id) + '"><div class="thumb">' + tag + '<span class="heart ' + wishOn + '" data-wish="' + freakAttr(it.id) + '">♥</span><img src="' + freakAttr(picOf(it)) + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"/></div><div class="body"><div class="title">' + freakAttr(it.name) + '</div><div class="muted">' + freakAttr(it.cat) + '</div><div class="price">' + cash(it.price) + "</div></div></button>"
+  return '<button class="product-card" data-open="' + freakAttr(it.id) + '"><div class="thumb">' + tag + '<span class="heart ' + wishOn + '" data-wish="' + freakAttr(it.id) + '">♥</span>' + imgTag(picOf(it)) + '</div><div class="body"><div class="title">' + freakAttr(it.name) + '</div><div class="muted">' + freakAttr(it.cat) + '</div><div class="price">' + cash(it.price) + "</div></div></button>"
 }
 
 function likeBit(it) {
   let wishOn = st.wish.has(it.id) ? "on" : ""
-  return '<button class="like-card" data-open="' + freakAttr(it.id) + '"><div class="thumb"><span class="heart ' + wishOn + '" data-wish="' + freakAttr(it.id) + '">♥</span><img src="' + freakAttr(picOf(it)) + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"/></div><div class="body"><div class="title">' + freakAttr(it.name) + '</div><div class="muted">' + freakAttr(it.cat) + '</div><div class="price">' + cash(it.price) + "</div></div></button>"
+  return '<button class="like-card" data-open="' + freakAttr(it.id) + '"><div class="thumb"><span class="heart ' + wishOn + '" data-wish="' + freakAttr(it.id) + '">♥</span>' + imgTag(picOf(it)) + '</div><div class="body"><div class="title">' + freakAttr(it.name) + '</div><div class="muted">' + freakAttr(it.cat) + '</div><div class="price">' + cash(it.price) + "</div></div></button>"
 }
 
 function catRow() {
@@ -370,13 +383,18 @@ function spotRow() {
   return h + "</div>"
 }
 
-function logoRow() {
-  let h = '<div class="logo-strip">'
+function logoBits() {
+  let h = ""
   for (let i = 0; i < logoStrip.length; i++) {
     let b = logoStrip[i]
     h += '<button class="logo-pill" data-brand="' + freakAttr(b.id) + '"><img src="' + freakAttr(b.pic) + '" alt="" loading="lazy" decoding="async"/></button>'
   }
-  return h + "</div>"
+  return h
+}
+
+function logoRow() {
+  let bits = logoBits()
+  return '<div class="logo-marquee"><div class="logo-track">' + bits + bits + "</div></div>"
 }
 
 function creatorRow() {
@@ -384,7 +402,7 @@ function creatorRow() {
   let h = '<section class="section"><div class="section-head"><h2>Top creators</h2><span class="linkish">tiktok / yt</span></div><div class="creator-row">'
   for (let i = 0; i < creators.length; i++) {
     let c = creators[i]
-    h += '<a class="creator-card" href="' + freakAttr(c.href) + '" target="_blank" rel="noopener"><div class="ava"><img src="' + freakAttr(c.pic) + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"/></div><small>' + freakAttr(c.name) + "</small></a>"
+    h += '<a class="creator-card" href="' + freakAttr(c.href) + '" target="_blank" rel="noopener"><div class="ava">' + imgTag(c.pic) + '</div><small>' + freakAttr(c.name) + "</small></a>"
   }
   return h + "</div></section>"
 }
@@ -437,8 +455,8 @@ function homeBits() {
   for (let i = 0; i < topBrands.length; i++) {
     let b = topBrands[i]
     let thumb = brandPic(b.id)
-    let src = thumb.indexOf("gfx/") == 0 ? thumb : picFast(thumb, 160)
-    h += '<button class="brand-pill" data-brand="' + freakAttr(b.id) + '"><div class="brand-avatar"><img src="' + freakAttr(src) + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"/></div><small>' + freakAttr(b.name) + "</small></button>"
+    let src = thumb.indexOf("gfx/") == 0 ? thumb : picFast(thumb)
+    h += '<button class="brand-pill" data-brand="' + freakAttr(b.id) + '"><div class="brand-avatar">' + imgTag(src) + '</div><small>' + freakAttr(b.name) + "</small></button>"
   }
   h += '</div></section><section class="section"><div class="section-head"><h2>Deals</h2><button class="linkish" data-tab="finds">Shop</button></div><div class="product-row">'
   for (let i = 0; i < dealRow.length; i++) h += cardBit(dealRow[i])
@@ -468,8 +486,8 @@ function brandsBits() {
   for (let i = 0; i < tags.length; i++) {
     let b = tags[i]
     let thumb = brandPic(b.id)
-    let src = thumb ? (thumb.indexOf("gfx/") == 0 ? thumb : picFast(thumb, 120)) : ""
-    h += '<button class="brand-tile" data-brand="' + freakAttr(b.id) + '">' + (src ? ('<div class="thumb-sm"><img src="' + freakAttr(src) + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"/></div>') : ('<div class="letter">' + freakAttr((b.name || "?").slice(0, 1)) + "</div>")) + '<div class="name">' + freakAttr(b.name) + "</div></button>"
+    let src = thumb ? (thumb.indexOf("gfx/") == 0 ? thumb : picFast(thumb)) : ""
+    h += '<button class="brand-tile" data-brand="' + freakAttr(b.id) + '">' + (src ? ('<div class="thumb-sm">' + imgTag(src) + "</div>") : ('<div class="letter">' + freakAttr((b.name || "?").slice(0, 1)) + "</div>")) + '<div class="name">' + freakAttr(b.name) + "</div></button>"
   }
   return h + "</div>"
 }
@@ -501,9 +519,82 @@ function toolsBits() {
   return h + "</div>"
 }
 
+function huntFinds(q, lim) {
+  lim = lim || 8
+  let words = String(q || "").toLowerCase().split(/[^a-z0-9+]+/).filter(function (w) { return w.length > 1 })
+  if (!words.length) return []
+  let scored = []
+  for (let i = 0; i < stuff.length; i++) {
+    let it = stuff[i]
+    let blob = ((it.name || "") + " " + brandTxt(it.brand) + " " + (it.cat || "") + " " + (it.desc || "") + " " + (it.brand || "")).toLowerCase()
+    let score = 0
+    for (let w = 0; w < words.length; w++) {
+      if (blob.indexOf(words[w]) >= 0) score += words[w].length > 3 ? 3 : 2
+      if ((it.name || "").toLowerCase().indexOf(words[w]) == 0) score += 2
+    }
+    if (/find|show|want|need|looking|recommend|cheap|best|link|buy|hoodie|shoe|jordan|dunk|yeezy/i.test(q) && score > 0) score += 1
+    if (score > 0) scored.push({ it: it, score: score })
+  }
+  scored.sort(function (a, b) { return b.score - a.score || a.it.price - b.it.price })
+  let out = []
+  let seen = {}
+  for (let i = 0; i < scored.length && out.length < lim; i++) {
+    if (seen[scored[i].it.id]) continue
+    seen[scored[i].it.id] = 1
+    out.push(scored[i].it)
+  }
+  return out
+}
+
+function bagCtxBits(hits) {
+  let lines = []
+  for (let i = 0; i < hits.length; i++) {
+    let it = hits[i]
+    lines.push((i + 1) + ". id=" + it.id + " | " + it.name + " | brand=" + brandTxt(it.brand) + " | cat=" + it.cat + " | price=" + cash(it.price) + " | " + blurbOf(it))
+  }
+  return lines.join("\n")
+}
+
+function mdHtml(raw) {
+  let s = freakAttr(raw || "")
+  s = s.split("\r\n").join("\n")
+  s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+  s = s.replace(/\*([^*\n]+)\*/g, "<em>$1</em>")
+  s = s.replace(/`([^`]+)`/g, "<code>$1</code>")
+  s = s.replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
+  let lines = s.split("\n")
+  let out = []
+  let inList = false
+  for (let i = 0; i < lines.length; i++) {
+    let line = lines[i]
+    let bullet = line.match(/^[-*]\s+(.+)/)
+    let numb = line.match(/^\d+\.\s+(.+)/)
+    if (bullet || numb) {
+      if (!inList) { out.push("<ul>"); inList = true }
+      out.push("<li>" + (bullet ? bullet[1] : numb[1]) + "</li>")
+      continue
+    }
+    if (inList) { out.push("</ul>"); inList = false }
+    if (!line.trim()) out.push("<br/>")
+    else out.push("<p>" + line + "</p>")
+  }
+  if (inList) out.push("</ul>")
+  return '<div class="ai-md">' + out.join("") + "</div>"
+}
+
+function aiFindBits(finds) {
+  if (!finds || !finds.length) return ""
+  let h = '<div class="ai-finds">'
+  for (let i = 0; i < finds.length; i++) {
+    let it = finds[i]
+    h += '<button class="ai-find" data-open="' + freakAttr(it.id) + '" type="button">' + imgTag(picOf(it)) + '<div class="meta"><b>' + freakAttr(it.name) + '</b><span>' + freakAttr(brandTxt(it.brand)) + " · " + freakAttr(it.cat) + '</span><em>' + cash(it.price) + "</em></div></button>"
+  }
+  return h + "</div>"
+}
+
 function aiBits() {
-  let mods = (window.repBrain && window.repBrain.mods) || [{ id: "auto", label: "au.c", group: "AUTO" }]
-  let h = '<div class="ai-wrap"><div class="ai-head"><h2>rep brain</h2><select class="ai-mods" data-ai-model>'
+  let mods = (window.repBrain && window.repBrain.mods) || [{ id: "auto", label: "auto", group: "AUTO" }]
+  let h = '<div class="ai-wrap"><div class="ai-head"><h2>rep ai</h2><select class="ai-mods" data-ai-model>'
   let last = ""
   for (let i = 0; i < mods.length; i++) {
     let m = mods[i]
@@ -516,9 +607,11 @@ function aiBits() {
   }
   if (last) h += "</optgroup>"
   h += '</select></div><div class="ai-log" id="ai-log">'
-  if (!aiMsgs.length) h += '<div class="ai-empty"><strong>What can I help with?</strong>finds, agents, where buttons live, whatever</div>'
+  if (!aiMsgs.length) h += '<div class="ai-empty"><strong>What can I help with?</strong></div>'
   for (let i = 0; i < aiMsgs.length; i++) {
-    h += '<div class="ai-bubble ' + (aiMsgs[i].role == "user" ? "me" : "bot") + '">' + freakAttr(aiMsgs[i].content) + "</div>"
+    let msg = aiMsgs[i]
+    if (msg.role == "user") h += '<div class="ai-bubble me">' + freakAttr(msg.content) + "</div>"
+    else h += '<div class="ai-bubble bot">' + mdHtml(msg.content) + aiFindBits(msg.finds) + "</div>"
   }
   h += '</div><div class="ai-compose"><input id="ai-q" placeholder="Ask anything" ' + (aiBusy ? "disabled" : "") + '/><button data-ai-send ' + (aiBusy ? "disabled" : "") + ">↑</button></div></div>"
   return h
@@ -545,7 +638,7 @@ function sheetBits() {
   let buy = agentHref(it)
   let wished = st.wish.has(it.id)
   let copy = copyBits(it)
-  let h = '<div class="sheet open" id="sheet"><div class="sheet-bg" data-close-sheet></div><div class="sheet-panel"><div class="sheet-handle"></div><div class="sheet-head"><div><p>' + freakAttr(brandTxt(it.brand)) + " - " + freakAttr(it.cat) + "</p><h2>" + freakAttr(it.name) + '</h2></div><button class="icon-btn" data-close-sheet>✕</button></div><div class="detail-swatch"><span class="heart ' + (wished ? "on" : "") + '" data-wish="' + freakAttr(it.id) + '">' + (wished ? "♥" : "♡") + '</span><img src="' + freakAttr(picFast(it.img, 720)) + '" alt="" decoding="async" referrerpolicy="no-referrer"/></div><div class="price-lg">' + cash(it.price) + '</div><p class="item-blurb">' + freakAttr(blurbOf(it)) + "</p>"
+  let h = '<div class="sheet open" id="sheet"><div class="sheet-bg" data-close-sheet></div><div class="sheet-panel"><div class="sheet-handle"></div><div class="sheet-head"><div><p>' + freakAttr(brandTxt(it.brand)) + " - " + freakAttr(it.cat) + "</p><h2>" + freakAttr(it.name) + '</h2></div><button class="icon-btn" data-close-sheet>✕</button></div><div class="detail-swatch"><span class="heart ' + (wished ? "on" : "") + '" data-wish="' + freakAttr(it.id) + '">' + (wished ? "♥" : "♡") + '</span>' + imgTag(picFast(it.img)) + '</div><div class="price-lg">' + cash(it.price) + '</div><p class="item-blurb">' + freakAttr(blurbOf(it)) + "</p>"
   if (buy) h += '<a class="buy-big" href="' + freakAttr(buy) + '" target="_blank" rel="noopener">Purchase via ' + freakAttr(agentName()) + "</a>"
   else h += '<div class="empty" style="padding:10px 0">no buy link</div>'
   h += '<button class="copy-big" data-copy-item type="button">Copy item ' + (copy.kind == "code" ? "code" : "link") + "</button>"
@@ -570,20 +663,31 @@ function sendAi() {
   aiMsgs.push({ role: "user", content: text })
   input.value = ""
   aiBusy = true
+  let hits = huntFinds(text, 8)
+  let ctx = hits.length ? bagCtxBits(hits) : ""
   paint()
   let asker = window.repBrain && window.repBrain.ask
   if (!asker) {
-    aiMsgs.push({ role: "assistant", content: "brain script missing lol" })
+    let fallback = hits.length ? "pulled these from the bag:" : "brain script missing lol"
+    aiMsgs.push({ role: "assistant", content: fallback, finds: hits })
     aiBusy = false
     paint()
     return
   }
-  asker(st.aiModel, aiMsgs).then(function (reply) {
-    aiMsgs.push({ role: "assistant", content: reply || "empty brain" })
+  let chatOnly = []
+  for (let i = 0; i < aiMsgs.length; i++) chatOnly.push({ role: aiMsgs[i].role, content: aiMsgs[i].content })
+  asker(st.aiModel, chatOnly, ctx).then(function (reply) {
+    let txt = reply || ""
+    if (hits.length && /search (for )?it yourself|try searching|use the search|look it up yourself/i.test(txt)) {
+      txt = "found these in the bag that match **" + text + "**:\n\n- tap a card for price / agent buy / copy link"
+    }
+    if (!txt && hits.length) txt = "here are bag hits for **" + text + "**"
+    if (!txt) txt = "empty brain"
+    aiMsgs.push({ role: "assistant", content: txt, finds: hits })
     aiBusy = false
     paint()
   }).catch(function () {
-    aiMsgs.push({ role: "assistant", content: "nah that failed" })
+    aiMsgs.push({ role: "assistant", content: hits.length ? "model flopped but bag still hit:" : "nah that failed", finds: hits })
     aiBusy = false
     paint()
   })

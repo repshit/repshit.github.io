@@ -1,6 +1,6 @@
 ;(function () {
   var mods = [
-    { id: "auto", label: "au.c", group: "AUTO" },
+    { id: "auto", label: "auto", group: "AUTO" },
     { id: "deepseek-v4.1-flash", label: "deepseek-v4.1-flash", group: "DEEPSEEK" },
     { id: "deepseek-chat-lite", label: "deepseek-chat-lite", group: "DEEPSEEK" },
     { id: "gpt-6-luna", label: "gpt-6-luna", group: "GPT" },
@@ -42,7 +42,7 @@
   }
 
   var sys =
-    "you are the messy helper for rep shit, a mobile rep finds site. help people find sneakers hoodies jackets etc, explain tabs (home brands finds tools ai), wishlist hearts, agent picker, currency, winter/popular spots, category glow rows, creators, copy link button, and how purchase via agent works. keep answers short and chill, no corporate voice. if they ask for a find, suggest brand+cat search words."
+    "you are rep ai for the rep shit app. short chill answers only. you CAN find items yourself using the bag hits given in context. never tell people to search themselves if bag hits exist. talk about the actual hits: name, brand, category, price, why it matches. use light markdown (**bold**, lists). explain tabs home/brands/finds/tools/ai, wishlist, agents, currency, winter/popular, creators, copy link, purchase via agent when asked. if no bag hits, ask one clearer find question."
 
   function trash(t) {
     var s = String(t || "").toLowerCase()
@@ -79,8 +79,10 @@
     })
   }
 
-  function ask(model, msgs) {
-    var slim = [{ role: "system", content: sys }].concat(
+  function ask(model, msgs, bagCtx) {
+    var sysFull = sys
+    if (bagCtx) sysFull += "\n\nbag hits from the live catalog (use these, do not invent):\n" + String(bagCtx).slice(0, 4500)
+    var slim = [{ role: "system", content: sysFull }].concat(
       (msgs || []).slice(-10).map(function (m) {
         return { role: m.role, content: String(m.content || "").slice(0, 2500) }
       })
