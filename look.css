@@ -20,8 +20,8 @@ font-display:swap;
 --tabglass:#050505;
 --toastbg:#101820;
 --inverse:#fff;
---tab-h:58px;
---safe-b:env(safe-area-inset-bottom,0px);
+--tab-h:54px;
+--safe-b:0px;
 }
 
 [data-theme="light"]{
@@ -39,8 +39,8 @@ font-display:swap;
 --tabglass:#f7f7f4;
 --toastbg:#eef3ff;
 --inverse:#000;
---tab-h:58px;
---safe-b:env(safe-area-inset-bottom,0px);
+--tab-h:54px;
+--safe-b:0px;
 }
 
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -164,10 +164,10 @@ svg{width:18px;height:18px;flex:0 0 auto;display:block}
 .empty{text-align:center;padding:36px 16px;color:var(--mute)}
 .load-more{width:100%;margin:8px 0 18px;height:38px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--text);font-weight:600}
 
-.tabbar{position:relative;flex:0 0 auto;width:100%;height:calc(var(--tab-h) + var(--safe-b));padding:6px 6px var(--safe-b);background:var(--tabglass);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);gap:2px;z-index:50;box-shadow:0 -10px 24px rgba(0,0,0,.35);align-items:center}
-.tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--mute);font-size:10px;font-weight:600;border-radius:10px;min-height:0;height:100%;padding:0;overflow:visible}
+.tabbar{position:relative;flex:0 0 auto;width:100%;height:auto;min-height:0;margin:0;padding:5px 2px 2px;background:var(--tabglass);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);gap:0;z-index:50;box-shadow:0 -10px 24px rgba(0,0,0,.35);align-items:end}
+.tab{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:1px;color:var(--mute);font-size:10px;font-weight:600;border-radius:10px;min-height:0;padding:0;overflow:visible}
 .tab svg{width:20px;height:20px}
-.tab span{line-height:1.1;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.tab span{line-height:1;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .tab.on{color:var(--accent)}
 
 .knob-page{padding:2px 0 18px}
@@ -297,5 +297,5 @@ svg{width:18px;height:18px;flex:0 0 auto;display:block}
 .glow-banner img{aspect-ratio:16/9}
 }
 
-.toast{position:fixed;left:50%;bottom:calc(var(--tab-h) + var(--safe-b) + 14px);transform:translateX(-50%) translateY(16px);background:var(--toastbg);color:var(--accent);border:1px solid #1e3a5f;padding:9px 13px;border-radius:999px;font-size:12px;font-weight:700;opacity:0;pointer-events:none;transition:.2s ease;z-index:80;white-space:nowrap}
+.toast{position:fixed;left:50%;bottom:calc(var(--tab-h) + 14px);transform:translateX(-50%) translateY(16px);background:var(--toastbg);color:var(--accent);border:1px solid #1e3a5f;padding:9px 13px;border-radius:999px;font-size:12px;font-weight:700;opacity:0;pointer-events:none;transition:.2s ease;z-index:80;white-space:nowrap}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
