@@ -41,6 +41,13 @@
     "qwen-turbo": "nvidia/nemotron-3.5-lightning",
   }
 
+  var blockPool = [
+    "nvidia/nemotron-3.5-lightning",
+    "nvidia/minimax-m3.1-flash",
+    "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+    "nvidia/nemotron-3.5-bolt",
+  ]
+
   var sys =
     "you are rep ai for the rep shit app. short chill answers only. you CAN find items yourself using the bag hits given in context. never tell people to search themselves if bag hits exist. talk about the actual hits: name, brand, category, price, why it matches. use light markdown (**bold**, lists). explain tabs home/brands/finds/tools/ai, wishlist, agents, currency, winter/popular, creators, copy link, purchase via agent when asked. if no bag hits, ask one clearer find question."
 
@@ -48,7 +55,15 @@
     var s = String(t || "").toLowerCase()
     if (!s || s.length < 2) return true
     if (s.indexOf("<!doctype") >= 0 || s.indexOf("<html") >= 0) return true
-    if (s.indexOf("rate limit") >= 0 && s.length < 40) return true
+    if (s.indexOf("free limit") >= 0) return true
+    if (s.indexOf("rate limit") >= 0) return true
+    if (s.indexOf("every 45 second") >= 0) return true
+    if (s.indexOf("unlimited replies") >= 0) return true
+    if (s.indexOf("pollinations") >= 0 && s.indexOf("api key") >= 0) return true
+    if (s.indexOf("please wait") >= 0 && s.indexOf("second") >= 0) return true
+    if (s.indexOf("too many requests") >= 0) return true
+    if (s.indexOf("quota") >= 0 && s.length < 220) return true
+    if (s.indexOf("bearer not-needed") >= 0) return true
     return false
   }
 
@@ -57,6 +72,10 @@
       var c = json.choices[0].message.content
       if (Array.isArray(c)) return c.map(function (p) { return typeof p === "string" ? p : (p && p.text) || "" }).join("").trim()
       return String(c || "").trim()
+    }
+    if (json && json.error) {
+      var err = typeof json.error === "string" ? json.error : String((json.error && json.error.message) || "")
+      if (err) return err
     }
     if (json && json.reply) return String(json.reply).trim()
     if (json && typeof json === "string") return json.trim()
@@ -79,6 +98,82 @@
     })
   }
 
+  function uniq(list) {
+    var out = []
+    for (var i = 0; i < list.length; i++) if (list[i] && out.indexOf(list[i]) < 0) out.push(list[i])
+    return out
+  }
+
+  function tryBlock(models, slim) {
+    var i = 0
+    function next() {
+      if (i >= models.length) return Promise.resolve(null)
+      var model = models[i++]
+      return post("https://blockrun.ai/api/v1/chat/completions", {
+        model: model,
+        messages: slim,
+        temperature: 0.55,
+        max_tokens: 700,
+      }, { Authorization: "Bearer not-needed-for-free-models" })
+        .then(function (got) {
+          var reply = yank(got.json, got.text)
+          if (got.ok && reply && !trash(reply)) return reply
+          return next()
+        })
+        .catch(function () { return next() })
+    }
+    return next()
+  }
+
+  function tryPoll(slim, poll) {
+    var mods = uniq([poll, "openai-fast", "openai", "mistral", "deepseek"])
+    var i = 0
+    function next() {
+      if (i >= mods.length) return Promise.resolve(null)
+      var model = mods[i++]
+      return post("https://text.pollinations.ai/openai", {
+        model: model,
+        messages: slim,
+        temperature: 0.55,
+      })
+        .then(function (got) {
+          var reply = yank(got.json, got.text)
+          if (reply && !trash(reply) && (got.ok || got.status === 200)) return reply
+          return next()
+        })
+        .catch(function () { return next() })
+    }
+    return next()
+  }
+
+  function tryGen(slim) {
+    return post("https://gen.pollinations.ai/v1/chat/completions", {
+      model: "openai",
+      messages: slim,
+      temperature: 0.5,
+      max_tokens: 700,
+    })
+      .then(function (got) {
+        var reply = yank(got.json, got.text)
+        if (reply && !trash(reply)) return reply
+        return null
+      })
+      .catch(function () { return null })
+  }
+
+  function tryPlain(slim) {
+    return post("https://text.pollinations.ai/", {
+      model: "openai-fast",
+      messages: slim,
+    })
+      .then(function (got) {
+        var reply = yank(got.json, got.text)
+        if (reply && !trash(reply)) return reply
+        return null
+      })
+      .catch(function () { return null })
+  }
+
   function ask(model, msgs, bagCtx) {
     var sysFull = sys
     if (bagCtx) sysFull += "\n\nbag hits from the live catalog (use these, do not invent):\n" + String(bagCtx).slice(0, 4500)
@@ -89,48 +184,27 @@
     )
     var poll = pollMap[model] || "openai-fast"
     var block = blockMap[model] || blockMap.auto
-    return post("https://blockrun.ai/api/v1/chat/completions", {
-      model: block,
-      messages: slim,
-      temperature: 0.55,
-      max_tokens: 700,
-    }, { Authorization: "Bearer not-needed-for-free-models" })
-      .then(function (got) {
-        var reply = yank(got.json, got.text)
-        if (got.ok && reply && !trash(reply)) return reply
-        return null
-      })
-      .catch(function () { return null })
+    var blocks = uniq([block].concat(blockPool))
+
+    return tryBlock(blocks, slim)
       .then(function (hit) {
         if (hit) return hit
-        return post("https://text.pollinations.ai/openai", {
-          model: poll,
-          messages: slim,
-          temperature: 0.6,
-        }).then(function (got) {
-          var reply = yank(got.json, got.text)
-          if (got.ok && reply && !trash(reply)) return reply
-          return null
-        }).catch(function () { return null })
+        return tryGen(slim)
       })
       .then(function (hit) {
         if (hit) return hit
-        var q = encodeURIComponent(String((msgs[msgs.length - 1] && msgs[msgs.length - 1].content) || "hi").slice(0, 800))
-        return fetch("https://text.pollinations.ai/" + q + "?model=openai-fast", {
-          headers: { Accept: "text/plain, application/json" },
-        }).then(function (res) {
-          return res.text().then(function (text) {
-            var json = null
-            try { json = JSON.parse(text) } catch (e) {}
-            var reply = yank(json, text)
-            if (reply && !trash(reply)) return reply
-            return "brain fried rn, try again in a sec"
-          })
-        }).catch(function () {
-          return "offline brain, poke later"
-        })
+        return tryPoll(slim, poll)
+      })
+      .then(function (hit) {
+        if (hit) return hit
+        return tryPlain(slim)
+      })
+      .then(function (hit) {
+        if (hit && !trash(hit)) return hit
+        if (bagCtx) return null
+        return "models are busy rn, ask again in a bit"
       })
   }
 
-  window.repBrain = { mods: mods, ask: ask }
+  window.repBrain = { mods: mods, ask: ask, trash: trash }
 })()

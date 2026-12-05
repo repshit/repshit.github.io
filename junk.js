@@ -637,6 +637,27 @@ function paint() {
   hookUp()
 }
 
+function looksFindAsk(q) {
+  return /find|show|want|need|looking|cheap|afford|under|budget|recommend|buy|link|nike|jordan|adidas|hoodie|shoe|dunk|yeezy|tee|jacket|pants|ugg|bape|stussy|supreme/i.test(q || "")
+}
+
+function localFindReply(q, hits) {
+  if (!hits || !hits.length) return ""
+  let lines = ["pulled **" + hits.length + "** bag hits for **" + q + "**:"]
+  for (let i = 0; i < Math.min(hits.length, 4); i++) {
+    let it = hits[i]
+    lines.push("- **" + it.name + "** · " + brandTxt(it.brand) + " · " + it.cat + " · " + cash(it.price))
+  }
+  lines.push("\ntap a card for agent buy / copy link")
+  return lines.join("\n")
+}
+
+function junkAiTxt(t) {
+  let s = String(t || "")
+  if (window.repBrain && window.repBrain.trash && window.repBrain.trash(s)) return true
+  return /free limit|every 45 second|unlimited replies|pollinations api key|please wait \d+ second|rate limit|too many requests/i.test(s)
+}
+
 function sendAi() {
   if (aiBusy) return
   let input = document.getElementById("ai-q")
@@ -649,10 +670,17 @@ function sendAi() {
   let hits = huntFinds(text, 8)
   let ctx = hits.length ? bagCtxBits(hits) : ""
   paint()
+
+  if (hits.length >= 2 && looksFindAsk(text)) {
+    aiMsgs.push({ role: "assistant", content: localFindReply(text, hits), finds: hits })
+    aiBusy = false
+    paint()
+    return
+  }
+
   let asker = window.repBrain && window.repBrain.ask
   if (!asker) {
-    let fallback = hits.length ? "pulled these from the bag:" : "brain script missing lol"
-    aiMsgs.push({ role: "assistant", content: fallback, finds: hits })
+    aiMsgs.push({ role: "assistant", content: hits.length ? localFindReply(text, hits) : "brain script missing lol", finds: hits })
     aiBusy = false
     paint()
     return
@@ -661,16 +689,16 @@ function sendAi() {
   for (let i = 0; i < aiMsgs.length; i++) chatOnly.push({ role: aiMsgs[i].role, content: aiMsgs[i].content })
   asker(st.aiModel, chatOnly, ctx).then(function (reply) {
     let txt = reply || ""
-    if (hits.length && /search (for )?it yourself|try searching|use the search|look it up yourself/i.test(txt)) {
-      txt = "found these in the bag that match **" + text + "**:\n\n- tap a card for price / agent buy / copy link"
+    if (junkAiTxt(txt) || /search (for )?it yourself|try searching|use the search|look it up yourself/i.test(txt)) {
+      txt = hits.length ? localFindReply(text, hits) : "models are busy rn, try again in a bit"
     }
-    if (!txt && hits.length) txt = "here are bag hits for **" + text + "**"
+    if (!txt && hits.length) txt = localFindReply(text, hits)
     if (!txt) txt = "empty brain"
     aiMsgs.push({ role: "assistant", content: txt, finds: hits })
     aiBusy = false
     paint()
   }).catch(function () {
-    aiMsgs.push({ role: "assistant", content: hits.length ? "model flopped but bag still hit:" : "nah that failed", finds: hits })
+    aiMsgs.push({ role: "assistant", content: hits.length ? localFindReply(text, hits) : "nah that failed", finds: hits })
     aiBusy = false
     paint()
   })
