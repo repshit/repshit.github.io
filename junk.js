@@ -835,8 +835,13 @@ function gizmosBits() {
   h += "</div>"
 
   h += '<div class="gizmo-card"><div class="gizmo-top"><strong>size</strong><span>shoes + tops rough fit</span></div>'
-  h += '<div class="gizmo-size"><select data-shoe-from class="knob-sel"><option value="US"' + (st.shoeFrom == "US" ? " selected" : "") + ">US</option><option value="UK"' + (st.shoeFrom == "UK" ? " selected" : "") + ">UK</option><option value="EU"' + (st.shoeFrom == "EU" ? " selected" : "") + ">EU</option><option value="CM"' + (st.shoeFrom == "CM" ? " selected" : "") + ">CM</option></select>'
-  h += '<input class="gizmo-in skinny" data-shoe-num type="number" step="0.5" value="' + freakAttr(st.shoeNum) + '"/></div>'
+  h += '<div class="gizmo-size"><select data-shoe-from class="knob-sel">'
+  let shoeOpts = ["US", "UK", "EU", "CM"]
+  for (let i = 0; i < shoeOpts.length; i++) {
+    let o = shoeOpts[i]
+    h += '<option value="' + o + '"' + (st.shoeFrom == o ? " selected" : "") + ">" + o + "</option>"
+  }
+  h += '</select><input class="gizmo-in skinny" data-shoe-num type="number" step="0.5" value="' + freakAttr(st.shoeNum) + '"/></div>'
   h += '<div class="gizmo-size-out"><span>US ' + hitShoe.us + "</span><span>UK " + hitShoe.uk + "</span><span>EU " + hitShoe.eu + "</span><span>" + hitShoe.cm + " cm</span></div>"
   h += '<div class="gizmo-size" style="margin-top:10px"><span class="gizmo-note">top size</span><select data-shirt-size class="knob-sel">'
   let shirts = ["XS", "S", "M", "L", "XL", "XXL"]
