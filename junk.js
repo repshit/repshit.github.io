@@ -8,6 +8,7 @@ let brandPicMemo = {}
 let creators = []
 let aiBusy = false
 let agentOpen = false
+let aiMenuOpen = false
 let aiChats = []
 let aiChatId = localStorage.getItem("repshit-ai-chat") || ""
 
@@ -390,6 +391,8 @@ function tinySvg(which) {
     back: '<path d="M14 5 7 12l7 7 1.4-1.4L9.8 12l5.6-5.6L14 5Z" fill="currentColor"/>',
     sun: '<path d="M12 4.5V2m0 20v-2.5M4.5 12H2m20 0h-2.5M5.6 5.6 4 4m16 16-1.6-1.6M18.4 5.6 20 4M4 20l1.6-1.6M12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8Z" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/>',
     moon: '<path d="M19 13.5A7.5 7.5 0 1 1 10.5 5 6 6 0 0 0 19 13.5Z" fill="currentColor"/>',
+    menu: '<path d="M4 7h16v2H4V7Zm0 4h16v2H4v-2Zm0 4h16v2H4v-2Z" fill="currentColor"/>',
+    compose: '<path d="M5 20h14v-2H5v2Zm2.1-5.2 8.5-8.5 2.1 2.1-8.5 8.5H7.1v-2.1Zm10.3-8.2 1.1-1.1a1.2 1.2 0 0 0 0-1.7l-.4-.4a1.2 1.2 0 0 0-1.7 0l-1.1 1.1 2.1 2.1Z" fill="currentColor"/>',
   }
   return '<svg viewBox="0 0 24 24">' + (paths[which] || "") + "</svg>"
 }
@@ -663,12 +666,8 @@ function aiBits() {
   let mods = (window.repBrain && window.repBrain.mods) || [{ id: "auto", label: "auto", group: "AUTO" }]
   let msgs = aiMsgs()
   let sorted = aiChats.slice().sort(function (a, b) { return (b.updated || 0) - (a.updated || 0) })
-  let h = '<div class="ai-shell"><aside class="ai-side"><div class="ai-side-top"><button class="newish" data-ai-new type="button">+ new</button></div><div class="ai-chats">'
-  for (let i = 0; i < sorted.length; i++) {
-    let c = sorted[i]
-    h += '<button class="ai-chat-btn ' + (c.id == aiChatId ? "on" : "") + '" data-ai-open="' + freakAttr(c.id) + '" type="button"><b>' + freakAttr(c.title || "chat") + '</b><span>' + (c.msgs && c.msgs.length ? c.msgs.length + " msgs" : "empty") + '</span></button>'
-  }
-  h += '</div></aside><div class="ai-main"><div class="ai-head"><h2>rep ai</h2><select class="ai-mods" data-ai-model>'
+  let h = '<div class="ai-room">'
+  h += '<div class="ai-top"><button class="ai-iconbtn" data-ai-menu type="button">' + tinySvg("menu") + '</button><div class="ai-top-mid"><strong>rep ai</strong><select class="ai-mods" data-ai-model>'
   let last = ""
   for (let i = 0; i < mods.length; i++) {
     let m = mods[i]
@@ -680,14 +679,23 @@ function aiBits() {
     h += '<option value="' + freakAttr(m.id) + '"' + (st.aiModel == m.id ? " selected" : "") + ">" + freakAttr(m.label) + "</option>"
   }
   if (last) h += "</optgroup>"
-  h += '</select></div><div class="ai-log" id="ai-log">'
-  if (!msgs.length) h += '<div class="ai-empty"><strong>What can I help with?</strong></div>'
+  h += '</select></div><button class="ai-iconbtn" data-ai-new type="button">' + tinySvg("compose") + "</button></div>"
+  h += '<div class="ai-log" id="ai-log">'
+  if (!msgs.length) {
+    h += '<div class="ai-empty"><strong>What can I help with?</strong><div class="ai-hints"><button type="button" data-ai-hint="find cheap nike shoes">Find cheap Nike shoes</button><button type="button" data-ai-hint="show winter hoodies under 40">Winter hoodies under 40</button><button type="button" data-ai-hint="where is wishlist">Where is wishlist</button><button type="button" data-ai-hint="how do agents work">How do agents work</button></div></div>'
+  }
   for (let i = 0; i < msgs.length; i++) {
     let msg = msgs[i]
     if (msg.role == "user") h += '<div class="ai-bubble me">' + freakAttr(msg.content) + "</div>"
     else h += '<div class="ai-bubble bot">' + mdHtml(msg.content) + aiFindBits(msg.finds) + "</div>"
   }
-  h += '</div><div class="ai-compose"><input id="ai-q" placeholder="Ask anything" ' + (aiBusy ? "disabled" : "") + '/><button data-ai-send ' + (aiBusy ? "disabled" : "") + ">↑</button></div></div></div>"
+  h += '</div><div class="ai-compose"><input id="ai-q" placeholder="Ask anything" ' + (aiBusy ? "disabled" : "") + '/><button data-ai-send ' + (aiBusy ? "disabled" : "") + ">↑</button></div>"
+  h += '<div class="ai-drawer ' + (aiMenuOpen ? "open" : "") + '"><div class="ai-drawer-bg" data-ai-menu-close></div><aside class="ai-drawer-panel"><div class="ai-drawer-head"><strong>chats</strong><button class="ai-pill" data-ai-new type="button">+ new</button></div><div class="ai-chats">'
+  for (let i = 0; i < sorted.length; i++) {
+    let c = sorted[i]
+    h += '<button class="ai-chat-btn ' + (c.id == aiChatId ? "on" : "") + '" data-ai-open="' + freakAttr(c.id) + '" type="button"><b>' + freakAttr(c.title || "chat") + '</b><span>' + (c.msgs && c.msgs.length ? c.msgs.length + " msgs" : "empty") + "</span></button>"
+  }
+  h += "</div></aside></div></div>"
   return h
 }
 
@@ -724,7 +732,7 @@ function paint() {
   applyTheme()
   let root = document.getElementById("box")
   let body = st.tab == "home" ? homeBits() : st.tab == "brands" ? brandsBits() : st.tab == "finds" ? findsBits() : st.tab == "ai" ? aiBits() : toolsBits()
-  root.innerHTML = '<div class="app-shell"><div class="topbar"><div class="brand-mark">rep <span>shit</span></div><div class="top-actions">' + moneyPick() + agentPick() + '<button class="icon-btn" data-theme-toggle title="theme">' + tinySvg(st.theme == "dark" ? "sun" : "moon") + '</button><button class="icon-btn ' + (st.showWish ? "on" : "") + '" data-wish-toggle>♥</button></div></div><div class="search-wrap"><div class="search-box">' + tinySvg("search") + '<input id="q" value="' + freakAttr(st.q) + '" placeholder="search here you fucking dipshit"/></div></div><main class="view" id="view">' + body + '</main><nav class="tabbar"><button class="tab ' + (st.tab == "home" ? "on" : "") + '" data-tab="home">' + tinySvg("home") + "<span>Home</span></button><button class=\"tab " + (st.tab == "brands" ? "on" : "") + '" data-tab="brands">' + tinySvg("brands") + "<span>Brands</span></button><button class=\"tab " + (st.tab == "finds" ? "on" : "") + '" data-tab="finds">' + tinySvg("finds") + "<span>Finds</span></button><button class=\"tab " + (st.tab == "ai" ? "on" : "") + '" data-tab="ai">' + tinySvg("ai") + "<span>AI</span></button><button class=\"tab " + (st.tab == "tools" ? "on" : "") + '" data-tab="tools">' + tinySvg("tools") + "<span>Tools</span></button></nav></div>" + sheetBits() + '<div class="toast" id="toast"></div>'
+  root.innerHTML = '<div class="app-shell"><div class="topbar"><div class="brand-mark">rep <span>shit</span></div><div class="top-actions">' + moneyPick() + agentPick() + '<button class="icon-btn" data-theme-toggle title="theme">' + tinySvg(st.theme == "dark" ? "sun" : "moon") + '</button><button class="icon-btn ' + (st.showWish ? "on" : "") + '" data-wish-toggle>♥</button></div></div><div class="search-wrap"><div class="search-box">' + tinySvg("search") + '<input id="q" value="' + freakAttr(st.q) + '" placeholder="search here"/></div></div><main class="view" id="view">' + body + '</main><nav class="tabbar"><button class="tab ' + (st.tab == "home" ? "on" : "") + '" data-tab="home">' + tinySvg("home") + "<span>Home</span></button><button class=\"tab " + (st.tab == "brands" ? "on" : "") + '" data-tab="brands">' + tinySvg("brands") + "<span>Brands</span></button><button class=\"tab " + (st.tab == "finds" ? "on" : "") + '" data-tab="finds">' + tinySvg("finds") + "<span>Finds</span></button><button class=\"tab " + (st.tab == "ai" ? "on" : "") + '" data-tab="ai">' + tinySvg("ai") + "<span>AI</span></button><button class=\"tab " + (st.tab == "tools" ? "on" : "") + '" data-tab="tools">' + tinySvg("tools") + "<span>Tools</span></button></nav></div>" + sheetBits() + '<div class="toast" id="toast"></div>'
   hookUp()
 }
 
@@ -992,14 +1000,36 @@ function hookUp() {
   document.querySelectorAll("[data-ai-new]").forEach(function (el) {
     el.onclick = function () {
       newAiChat()
+      aiMenuOpen = false
       paint()
     }
   })
   document.querySelectorAll("[data-ai-open]").forEach(function (el) {
     el.onclick = function () {
       aiChatId = el.getAttribute("data-ai-open")
+      aiMenuOpen = false
       dumpAiChats()
       paint()
+    }
+  })
+  document.querySelectorAll("[data-ai-menu]").forEach(function (el) {
+    el.onclick = function () {
+      aiMenuOpen = !aiMenuOpen
+      paint()
+    }
+  })
+  document.querySelectorAll("[data-ai-menu-close]").forEach(function (el) {
+    el.onclick = function () {
+      aiMenuOpen = false
+      paint()
+    }
+  })
+  document.querySelectorAll("[data-ai-hint]").forEach(function (el) {
+    el.onclick = function () {
+      let q = el.getAttribute("data-ai-hint") || ""
+      let box = document.getElementById("ai-q")
+      if (box) box.value = q
+      sendAi()
     }
   })
   let aiQ = document.getElementById("ai-q")
