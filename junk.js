@@ -382,8 +382,8 @@ function siftStuff() {
 function tinySvg(which) {
   let paths = {
     home: '<path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1v-9.5Z" fill="currentColor"/>',
-    brands: '<path d="M5 7h14v3H5V7Zm0 5h6v7H5v-7Zm8 0h6v7h-6v-7Z" fill="currentColor"/>',
-    finds: '<path d="M4 6h16v3H4V6Zm0 5h10v8H4v-8Zm12 0h4v8h-4v-8Z" fill="currentColor"/>',
+    brands: '<path d="M20.6 11.6 12.4 3.4A2 2 0 0 0 11 2.8H5a2 2 0 0 0-2 2v6c0 .5.2 1 .6 1.4l8.2 8.2a2 2 0 0 0 2.8 0l6-6a2 2 0 0 0 0-2.8ZM7.5 8A1.5 1.5 0 1 1 7.5 5 1.5 1.5 0 0 1 7.5 8Z" fill="currentColor"/>',
+    finds: '<path d="M7 7V5.5A3.5 3.5 0 0 1 10.5 2h3A3.5 3.5 0 0 1 17 5.5V7h3l-1.2 13.2A2 2 0 0 1 16.8 22H7.2a2 2 0 0 1-2-1.8L4 7h3Zm2 0h6V5.5A1.5 1.5 0 0 0 13.5 4h-3A1.5 1.5 0 0 0 9 5.5V7Z" fill="currentColor"/>',
     tools: '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L4 17l3 3 5.3-5.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.5-2.5 2.5-2.5Z" fill="currentColor"/>',
     ai: '<path d="M12 3l1.8 4.8L19 9.5l-4.2 2.7L16 17l-4-2.6L8 17l1.2-4.8L5 9.5l5.2-1.7L12 3Z" fill="currentColor"/>',
     search: '<path d="M10.5 3a7.5 7.5 0 1 1 0 15 7.5 7.5 0 0 1 0-15Zm0 2a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11Zm7.2 11.1 2.8 2.8-1.4 1.4-2.8-2.8 1.4-1.4Z" fill="currentColor"/>',
@@ -473,11 +473,12 @@ function railBits() {
   for (let i = 0; i < catRails.length; i++) {
     let r = catRails[i]
     let pool = []
-    for (let j = 0; j < mixedBag.length && pool.length < 10; j++) if (mixedBag[j].cat == r.id) pool.push(mixedBag[j])
+    for (let j = 0; j < mixedBag.length && pool.length < 12; j++) if (mixedBag[j].cat == r.id) pool.push(mixedBag[j])
     if (!pool.length) continue
-    h += '<section class="section"><div class="cat-rail"><button class="rail-pic" data-cat="' + freakAttr(r.id) + '" type="button" aria-label="' + freakAttr(r.title) + '"><img src="' + freakAttr(r.pic) + '" alt="' + freakAttr(r.title) + '" loading="lazy" decoding="async"/></button><div class="rail-cards">'
+    let rid = "rail-" + i
+    h += '<section class="glow-block"><button class="glow-banner" data-cat="' + freakAttr(r.id) + '" type="button" aria-label="' + freakAttr(r.title) + '"><img src="' + freakAttr(r.pic) + '" alt="' + freakAttr(r.title) + '" loading="lazy" decoding="async"/></button><div class="glow-rail-wrap"><button class="glow-nav" data-rail-go="' + rid + '" data-dir="-1" type="button">‹</button><div class="glow-rail" id="' + rid + '">'
     for (let k = 0; k < pool.length; k++) h += cardBit(pool[k])
-    h += "</div></div></section>"
+    h += '</div><button class="glow-nav" data-rail-go="' + rid + '" data-dir="1" type="button">›</button></div></section>'
   }
   return h
 }
@@ -974,6 +975,16 @@ function hookUp() {
     st.aiModel = aiModel.value
     localStorage.setItem("repshit-ai", st.aiModel)
   }
+
+  document.querySelectorAll("[data-rail-go]").forEach(function (el) {
+    el.onclick = function (e) {
+      e.stopPropagation()
+      let box = document.getElementById(el.getAttribute("data-rail-go"))
+      if (!box) return
+      let dir = Number(el.getAttribute("data-dir") || 1)
+      box.scrollBy({ left: dir * Math.max(160, box.clientWidth * 0.7), behavior: "smooth" })
+    }
+  })
 
   document.querySelectorAll("[data-ai-send]").forEach(function (el) {
     el.onclick = sendAi
