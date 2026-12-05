@@ -31,8 +31,22 @@ let st = {
   aiModel: localStorage.getItem("repshit-ai") || "auto",
 }
 
+function pruneAiChats() {
+  let kept = []
+  let blank = null
+  for (let i = 0; i < aiChats.length; i++) {
+    let c = aiChats[i]
+    if (!c) continue
+    if (c.msgs && c.msgs.length) kept.push(c)
+    else if (!blank) blank = c
+  }
+  if (blank) kept.unshift(blank)
+  aiChats = kept
+}
+
 function loadAiChats() {
   try { aiChats = JSON.parse(localStorage.getItem("repshit-ai-chats") || "[]") || [] } catch (e) { aiChats = [] }
+  pruneAiChats()
   if (!aiChats.length) {
     let id = "c" + Date.now()
     aiChats = [{ id: id, title: "new chat", updated: Date.now(), msgs: [] }]
@@ -76,6 +90,14 @@ function pushAiMsg(msg) {
 }
 
 function newAiChat() {
+  for (let i = 0; i < aiChats.length; i++) {
+    if (!aiChats[i].msgs || !aiChats[i].msgs.length) {
+      aiChatId = aiChats[i].id
+      aiChats[i].updated = Date.now()
+      dumpAiChats()
+      return
+    }
+  }
   let id = "c" + Date.now() + Math.floor(Math.random() * 99)
   aiChats.unshift({ id: id, title: "new chat", updated: Date.now(), msgs: [] })
   aiChatId = id
@@ -84,8 +106,14 @@ function newAiChat() {
 
 function nukeAiChat(id) {
   aiChats = aiChats.filter(function (c) { return c.id != id })
-  if (!aiChats.length) newAiChat()
-  else if (aiChatId == id) aiChatId = aiChats[0].id
+  pruneAiChats()
+  if (!aiChats.length) {
+    let nid = "c" + Date.now()
+    aiChats = [{ id: nid, title: "new chat", updated: Date.now(), msgs: [] }]
+    aiChatId = nid
+  } else if (aiChatId == id) {
+    aiChatId = aiChats[0].id
+  }
   dumpAiChats()
 }
 
@@ -679,7 +707,7 @@ function aiBits() {
     h += '<option value="' + freakAttr(m.id) + '"' + (st.aiModel == m.id ? " selected" : "") + ">" + freakAttr(m.label) + "</option>"
   }
   if (last) h += "</optgroup>"
-  h += '</select></div><button class="ai-iconbtn" data-ai-new type="button">' + tinySvg("compose") + "</button></div>"
+  h += '</select></div><span class="ai-top-spacer"></span></div>'
   h += '<div class="ai-log" id="ai-log">'
   if (!msgs.length) {
     h += '<div class="ai-empty"><strong>What can I help with?</strong><div class="ai-hints"><button type="button" data-ai-hint="find cheap nike shoes">Find cheap Nike shoes</button><button type="button" data-ai-hint="show winter hoodies under 40">Winter hoodies under 40</button><button type="button" data-ai-hint="where is wishlist">Where is wishlist</button><button type="button" data-ai-hint="how do agents work">How do agents work</button></div></div>'
@@ -693,7 +721,7 @@ function aiBits() {
   h += '<div class="ai-drawer ' + (aiMenuOpen ? "open" : "") + '"><div class="ai-drawer-bg" data-ai-menu-close></div><aside class="ai-drawer-panel"><div class="ai-drawer-head"><strong>chats</strong><button class="ai-pill" data-ai-new type="button">+ new</button></div><div class="ai-chats">'
   for (let i = 0; i < sorted.length; i++) {
     let c = sorted[i]
-    h += '<button class="ai-chat-btn ' + (c.id == aiChatId ? "on" : "") + '" data-ai-open="' + freakAttr(c.id) + '" type="button"><b>' + freakAttr(c.title || "chat") + '</b><span>' + (c.msgs && c.msgs.length ? c.msgs.length + " msgs" : "empty") + "</span></button>"
+    h += '<div class="ai-chat-row"><button class="ai-chat-btn ' + (c.id == aiChatId ? "on" : "") + '" data-ai-open="' + freakAttr(c.id) + '" type="button"><b>' + freakAttr(c.title || "chat") + '</b><span>' + (c.msgs && c.msgs.length ? c.msgs.length + " msgs" : "empty") + '</span></button><button class="ai-del" data-ai-del="' + freakAttr(c.id) + '" type="button">✕</button></div>'
   }
   h += "</div></aside></div></div>"
   return h
@@ -886,6 +914,13 @@ function hookUp() {
       st.spot = null
       st.pageSize = 36
       agentOpen = false
+      aiMenuOpen = false
+      if (st.tab == "ai") {
+        pruneAiChats()
+        if (!aiChats.length) newAiChat()
+        else if (!aiChatId || !aiChats.filter(function (c) { return c.id == aiChatId }).length) aiChatId = aiChats[0].id
+        dumpAiChats()
+      }
       paint()
     }
   })
@@ -1009,6 +1044,13 @@ function hookUp() {
       aiChatId = el.getAttribute("data-ai-open")
       aiMenuOpen = false
       dumpAiChats()
+      paint()
+    }
+  })
+  document.querySelectorAll("[data-ai-del]").forEach(function (el) {
+    el.onclick = function (e) {
+      e.stopPropagation()
+      nukeAiChat(el.getAttribute("data-ai-del"))
       paint()
     }
   })
