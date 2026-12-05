@@ -36,13 +36,6 @@ let st = {
   sameTab: localStorage.getItem("repshit-sametab") == "1",
   hideSearchAi: localStorage.getItem("repshit-nosearchai") == "1",
   softMotion: localStorage.getItem("repshit-soft") == "1",
-  toolPaste: "",
-  toolTrack: "",
-  toolQc: "",
-  toolBatch: "",
-  shoeFrom: "US",
-  shoeNum: "10",
-  shirtSize: "M",
 }
 
 let huePicks = ["#2563eb", "#7c3aed", "#db2777", "#dc2626", "#ea580c", "#ca8a04", "#16a34a", "#0891b2", "#0f766e", "#e11d48", "#4f46e5", "#ffffff"]
@@ -665,208 +658,12 @@ function knobsBits() {
   return h
 }
 
-function shoeMap() {
-  return [
-    { us: 7, uk: 6, eu: 40, cm: 25 },
-    { us: 7.5, uk: 6.5, eu: 40.5, cm: 25.5 },
-    { us: 8, uk: 7, eu: 41, cm: 26 },
-    { us: 8.5, uk: 7.5, eu: 42, cm: 26.5 },
-    { us: 9, uk: 8, eu: 42.5, cm: 27 },
-    { us: 9.5, uk: 8.5, eu: 43, cm: 27.5 },
-    { us: 10, uk: 9, eu: 44, cm: 28 },
-    { us: 10.5, uk: 9.5, eu: 44.5, cm: 28.5 },
-    { us: 11, uk: 10, eu: 45, cm: 29 },
-    { us: 11.5, uk: 10.5, eu: 45.5, cm: 29.5 },
-    { us: 12, uk: 11, eu: 46, cm: 30 },
-    { us: 13, uk: 12, eu: 47.5, cm: 31 },
-  ]
-}
-
-function shirtFit(sz) {
-  let table = {
-    XS: { chest: "84-88", len: "66", fit: "skinny" },
-    S: { chest: "88-92", len: "68", fit: "slim" },
-    M: { chest: "96-100", len: "70", fit: "regular" },
-    L: { chest: "104-108", len: "72", fit: "roomy" },
-    XL: { chest: "112-116", len: "74", fit: "baggy" },
-    XXL: { chest: "120-124", len: "76", fit: "huge" },
-  }
-  return table[sz] || table.M
-}
-
-function flipLinkBits(raw) {
-  let meta = metaBits(raw)
-  let rows = []
-  for (let i = 0; i < agentGuys.length; i++) {
-    let g = agentGuys[i]
-    let href = ""
-    try { href = g.mk(raw, meta) } catch (e) { href = "" }
-    if (!href) continue
-    rows.push({ id: g.id, name: g.name, href: href, pic: g.pic })
-  }
-  return rows
-}
-
-function bagHitByRaw(raw) {
-  let meta = metaBits(raw)
-  if (!meta.id) return null
-  for (let i = 0; i < stuff.length; i++) {
-    let it = stuff[i]
-    let r = grabRaw(it)
-    let m = metaBits(r)
-    if (m.id && m.id == meta.id) return it
-    if ((it.raw || "").indexOf(meta.id) >= 0 || (it.buy || "").indexOf(meta.id) >= 0 || String(it.id).indexOf(meta.id) >= 0) return it
-  }
-  return null
-}
-
-function qcLinks(raw) {
-  let meta = metaBits(raw)
-  let id = meta.id || ""
-  let q = encodeURIComponent((id || raw) + " qc")
-  let out = [
-    { name: "Google QC pics", href: "https://www.google.com/search?tbm=isch&q=" + q },
-    { name: "Reddit search", href: "https://www.reddit.com/search/?q=" + encodeURIComponent(id || raw) },
-    { name: "TikTok search", href: "https://www.tiktok.com/search?q=" + encodeURIComponent((id || "weidian") + " qc") },
-  ]
-  if (id) {
-    out.unshift({ name: "KakoBuy item", href: kakoWrap(raw) })
-    out.push({ name: "CNFans item", href: "https://cnfans.com/product?platform=" + (meta.platform || "WEIDIAN") + "&id=" + id })
-  }
-  return out
-}
-
-function trackLinks(num) {
-  let n = encodeURIComponent(String(num || "").trim())
-  return [
-    { name: "17TRACK", href: "https://t.17track.net/en#nums=" + n },
-    { name: "ParcelsApp", href: "https://www.parcelsapp.com/en/tracking/" + n },
-    { name: "Cainiao", href: "https://www.cainiao.com/detail?mailNoList=" + n },
-    { name: "TrackingMore", href: "https://www.trackingmore.com/track/en/" + n },
-  ]
-}
-
-function batchHits(q) {
-  let s = String(q || "").toLowerCase().trim()
-  if (!s) return []
-  let out = []
-  for (let i = 0; i < stuff.length && out.length < 24; i++) {
-    let it = stuff[i]
-    let blob = ((it.batch || "") + " " + (it.name || "") + " " + (it.desc || "")).toLowerCase()
-    if (blob.indexOf(s) >= 0) out.push(it)
-  }
-  return out
-}
-
-function gizmosBits() {
-  let raw = yankMarket(st.toolPaste) || String(st.toolPaste || "").trim()
-  let flips = raw ? flipLinkBits(raw) : []
-  let meta = raw ? metaBits(raw) : { platform: "", id: "" }
-  let qcRaw = yankMarket(st.toolQc) || String(st.toolQc || "").trim()
-  let qcHit = qcRaw ? bagHitByRaw(qcRaw) : null
-  let qcJump = qcRaw ? qcLinks(yankMarket(qcRaw) || qcRaw) : []
-  let trackNum = String(st.toolTrack || "").trim()
-  let tracks = trackNum ? trackLinks(trackNum) : []
-  let batches = batchHits(st.toolBatch)
-  let shoes = shoeMap()
-  let from = String(st.shoeFrom || "US").toLowerCase()
-  let num = Number(st.shoeNum) || 10
-  let hitShoe = null
-  for (let i = 0; i < shoes.length; i++) {
-    let row = shoes[i]
-    let v = from == "uk" ? row.uk : from == "eu" ? row.eu : from == "cm" ? row.cm : row.us
-    if (Math.abs(v - num) < 0.26) { hitShoe = row; break }
-  }
-  if (!hitShoe) {
-    let best = shoes[0], dist = 999
-    for (let i = 0; i < shoes.length; i++) {
-      let row = shoes[i]
-      let v = from == "uk" ? row.uk : from == "eu" ? row.eu : from == "cm" ? row.cm : row.us
-      let d = Math.abs(v - num)
-      if (d < dist) { dist = d; best = row }
-    }
-    hitShoe = best
-  }
-  let shirt = shirtFit(st.shirtSize)
-
-  let h = '<div class="gizmo-page">'
-  h += '<div class="gizmo-card"><div class="gizmo-top"><strong>link convert</strong><span>agent links from any paste</span></div>'
-  h += '<textarea class="gizmo-box" data-tool-paste rows="3" placeholder="paste weidian / taobao / 1688 / agent link">' + freakAttr(st.toolPaste) + "</textarea>"
-  h += '<div class="gizmo-actions"><button type="button" class="gizmo-go" data-tool-flip>convert</button>'
-  if (raw) h += '<em class="gizmo-note">' + freakAttr(meta.platform || "?") + (meta.id ? (" · " + meta.id) : "") + "</em>"
-  h += "</div>"
-  if (flips.length) {
-    h += '<div class="gizmo-list">'
-    for (let i = 0; i < flips.length; i++) {
-      let f = flips[i]
-      h += '<div class="gizmo-row"><div class="gizmo-who">' + (f.pic ? '<img src="' + freakAttr(f.pic) + '"/>' : "") + "<b>" + freakAttr(f.name) + '</b></div><div class="gizmo-btns"><button type="button" data-copy-txt="' + freakAttr(f.href) + '">copy</button><a href="' + freakAttr(f.href) + '" ' + (st.sameTab ? "" : 'target="_blank" rel="noopener"') + ">open</a></div></div>"
-    }
-    h += "</div>"
-  } else if (String(st.toolPaste || "").trim()) {
-    h += '<div class="empty" style="padding:14px 0">couldnt yank a market link from that</div>'
-  }
-  h += "</div>"
-
-  h += '<div class="gizmo-card"><div class="gizmo-top"><strong>qc finder</strong><span>bag match + qc searches</span></div>'
-  h += '<textarea class="gizmo-box" data-tool-qc rows="2" placeholder="paste item / agent link">' + freakAttr(st.toolQc) + "</textarea>"
-  h += '<div class="gizmo-actions"><button type="button" class="gizmo-go" data-tool-qcgo>find qc</button></div>'
-  if (qcHit) {
-    h += '<button class="gizmo-hit" data-open="' + freakAttr(qcHit.id) + '" type="button">' + imgTag(picOf(qcHit)) + '<div><b>' + freakAttr(qcHit.name) + "</b><span>" + freakAttr(brandTxt(qcHit.brand)) + " · " + freakAttr(qcHit.cat) + " · " + cash(qcHit.price) + "</span></div></button>"
-  }
-  if (qcJump.length) {
-    h += '<div class="gizmo-list">'
-    for (let i = 0; i < qcJump.length; i++) {
-      h += '<div class="gizmo-row"><b>' + freakAttr(qcJump[i].name) + '</b><a href="' + freakAttr(qcJump[i].href) + '" ' + (st.sameTab ? "" : 'target="_blank" rel="noopener"') + ">open</a></div>"
-    }
-    h += "</div>"
-  }
-  h += "</div>"
-
-  h += '<div class="gizmo-card"><div class="gizmo-top"><strong>package tracker</strong><span>jump trackers for your haul</span></div>'
-  h += '<input class="gizmo-in" data-tool-track placeholder="tracking number" value="' + freakAttr(st.toolTrack) + '"/>'
-  h += '<div class="gizmo-actions"><button type="button" class="gizmo-go" data-tool-trackgo>track</button></div>'
-  if (tracks.length) {
-    h += '<div class="gizmo-list">'
-    for (let i = 0; i < tracks.length; i++) {
-      h += '<div class="gizmo-row"><b>' + freakAttr(tracks[i].name) + '</b><a href="' + freakAttr(tracks[i].href) + '" ' + (st.sameTab ? "" : 'target="_blank" rel="noopener"') + ">open</a></div>"
-    }
-    h += "</div>"
-  }
-  h += "</div>"
-
-  h += '<div class="gizmo-card"><div class="gizmo-top"><strong>size</strong><span>shoes + tops rough fit</span></div>'
-  h += '<div class="gizmo-size"><select data-shoe-from class="knob-sel">'
-  let shoeOpts = ["US", "UK", "EU", "CM"]
-  for (let i = 0; i < shoeOpts.length; i++) {
-    let o = shoeOpts[i]
-    h += '<option value="' + o + '"' + (st.shoeFrom == o ? " selected" : "") + ">" + o + "</option>"
-  }
-  h += '</select><input class="gizmo-in skinny" data-shoe-num type="number" step="0.5" value="' + freakAttr(st.shoeNum) + '"/></div>'
-  h += '<div class="gizmo-size-out"><span>US ' + hitShoe.us + "</span><span>UK " + hitShoe.uk + "</span><span>EU " + hitShoe.eu + "</span><span>" + hitShoe.cm + " cm</span></div>"
-  h += '<div class="gizmo-size" style="margin-top:10px"><span class="gizmo-note">top size</span><select data-shirt-size class="knob-sel">'
-  let shirts = ["XS", "S", "M", "L", "XL", "XXL"]
-  for (let i = 0; i < shirts.length; i++) h += '<option value="' + shirts[i] + '"' + (st.shirtSize == shirts[i] ? " selected" : "") + ">" + shirts[i] + "</option>"
-  h += '</select></div><div class="gizmo-size-out"><span>chest ' + shirt.chest + "cm</span><span>len ~" + shirt.len + "cm</span><span>" + shirt.fit + "</span></div>"
-  h += "</div>"
-
-  h += '<div class="gizmo-card"><div class="gizmo-top"><strong>batch finder</strong><span>search bag by batch / keywords</span></div>'
-  h += '<input class="gizmo-in" data-tool-batch placeholder="PK, GX, Batch, seller..." value="' + freakAttr(st.toolBatch) + '"/>'
-  h += '<div class="gizmo-actions"><button type="button" class="gizmo-go" data-tool-batchgo>search</button><em class="gizmo-note">' + batches.length + " hits</em></div>"
-  if (batches.length) {
-    h += '<div class="grid-products" style="margin-top:10px">'
-    for (let i = 0; i < batches.length; i++) h += cardBit(batches[i])
-    h += "</div>"
-  }
-  h += "</div></div>"
-  return h
-}
-
 function huntFinds(q, lim) {
-  lim = lim || 8
+  lim = lim || 12
   let raw = String(q || "").toLowerCase()
   let words = raw.split(/[^a-z0-9+]+/).filter(function (w) { return w.length > 1 })
   if (!words.length) return []
-  let wantCheap = /cheap|afford|budget|low.?price|under|inexpensive|fairly cheap/i.test(raw)
+  let wantCheap = /cheap|afford|budget|low.?price|under|inexpensive|fairly cheap|lowkey price/i.test(raw)
   let maxCash = 0
   let under = raw.match(/under\s*\$?\s*(\d+)/)
   if (under) maxCash = Number(under[1])
@@ -874,26 +671,31 @@ function huntFinds(q, lim) {
   for (let i = 0; i < stuff.length; i++) {
     let it = stuff[i]
     let brand = brandTxt(it.brand).toLowerCase()
-    let blob = ((it.name || "") + " " + brand + " " + (it.cat || "") + " " + (it.desc || "") + " " + (it.brand || "")).toLowerCase()
+    let nm = (it.name || "").toLowerCase()
+    let blob = (nm + " " + brand + " " + (it.cat || "") + " " + (it.desc || "") + " " + (it.brand || "") + " " + (it.batch || "") + " " + (it.seller || "")).toLowerCase()
     let score = 0
     for (let w = 0; w < words.length; w++) {
       let word = words[w]
-      if (/find|show|want|need|looking|recommend|cheap|fairly|link|buy|with|that|this|some|please|me|for|the|and|under/.test(word)) continue
-      if (blob.indexOf(word) >= 0) score += word.length > 3 ? 4 : 2
-      if ((it.name || "").toLowerCase().indexOf(word) >= 0) score += 2
-      if (brand.indexOf(word) >= 0) score += 3
-      if (String(it.cat || "").toLowerCase().indexOf(word) >= 0) score += 2
+      if (/find|show|want|need|looking|recommend|cheap|fairly|link|buy|with|that|this|some|please|me|for|the|and|under|got|any|good|best/.test(word)) continue
+      if (blob.indexOf(word) >= 0) score += word.length > 3 ? 5 : 2
+      if (nm.indexOf(word) >= 0) score += 3
+      if (brand.indexOf(word) >= 0) score += 4
+      if (String(it.cat || "").toLowerCase().indexOf(word) >= 0) score += 3
+      if (String(it.batch || "").toLowerCase().indexOf(word) >= 0) score += 2
     }
     if (score <= 0) continue
     if (wantCheap) {
-      if (it.price <= 25) score += 6
-      else if (it.price <= 40) score += 3
-      else if (it.price <= 55) score += 1
-      else score -= 2
+      if (it.price <= 20) score += 8
+      else if (it.price <= 35) score += 5
+      else if (it.price <= 50) score += 2
+      else score -= 3
     }
     if (maxCash && it.price > maxCash) continue
-    if (/shoe|dunk|jordan|yeezy|af1|force/i.test(raw) && /shoes/i.test(it.cat || "")) score += 3
-    if (/hoodie/i.test(raw) && /hoodie/i.test(it.cat || "")) score += 3
+    if (/shoe|dunk|jordan|yeezy|af1|force|samba|campus|sneaker/i.test(raw) && /shoes/i.test(it.cat || "")) score += 4
+    if (/hoodie/i.test(raw) && /hoodie/i.test(it.cat || "")) score += 4
+    if (/jacket|puffer|coat/i.test(raw) && /jacket/i.test(it.cat || "")) score += 4
+    if (/tee|shirt|top/i.test(raw) && /top/i.test(it.cat || "")) score += 3
+    if (it.deal) score += 2
     scored.push({ it: it, score: score })
   }
   scored.sort(function (a, b) {
@@ -1026,9 +828,9 @@ function sheetBits() {
 function paint() {
   applyTheme()
   let root = document.getElementById("box")
-  let body = st.tab == "home" ? homeBits() : st.tab == "brands" ? brandsBits() : st.tab == "finds" ? findsBits() : st.tab == "ai" ? aiBits() : st.tab == "tools" ? gizmosBits() : knobsBits()
-  let hideQ = st.tab == "settings" || st.tab == "tools" || (st.tab == "ai" && st.hideSearchAi)
-  root.innerHTML = '<div class="app-shell"><div class="topbar"><div class="brand-mark">rep <span>shit</span></div><div class="top-actions">' + moneyPick() + agentPick() + '<button class="icon-btn" data-theme-toggle title="theme">' + tinySvg(st.theme == "dark" ? "sun" : "moon") + '</button><button class="icon-btn ' + (st.showWish ? "on" : "") + '" data-wish-toggle>♥</button></div></div>' + (hideQ ? "" : '<div class="search-wrap"><div class="search-box">' + tinySvg("search") + '<input id="q" value="' + freakAttr(st.q) + '" placeholder="search here"/></div></div>') + '<main class="view" id="view">' + body + '</main><nav class="tabbar"><button class="tab ' + (st.tab == "home" ? "on" : "") + '" data-tab="home">' + tinySvg("home") + "<span>Home</span></button><button class=\"tab " + (st.tab == "brands" ? "on" : "") + '" data-tab="brands">' + tinySvg("brands") + "<span>Brands</span></button><button class=\"tab " + (st.tab == "finds" ? "on" : "") + '" data-tab="finds">' + tinySvg("finds") + "<span>Finds</span></button><button class=\"tab " + (st.tab == "ai" ? "on" : "") + '" data-tab="ai">' + tinySvg("ai") + "<span>AI</span></button><button class=\"tab " + (st.tab == "tools" ? "on" : "") + '" data-tab="tools">' + tinySvg("tools") + "<span>Tools</span></button><button class=\"tab " + (st.tab == "settings" ? "on" : "") + '" data-tab="settings">' + tinySvg("gear") + "<span>Settings</span></button></nav></div>" + sheetBits() + '<div class="toast" id="toast"></div>'
+  let body = st.tab == "home" ? homeBits() : st.tab == "brands" ? brandsBits() : st.tab == "finds" ? findsBits() : st.tab == "ai" ? aiBits() : knobsBits()
+  let hideQ = st.tab == "settings" || (st.tab == "ai" && st.hideSearchAi)
+  root.innerHTML = '<div class="app-shell"><div class="topbar"><div class="brand-mark">rep <span>shit</span></div><div class="top-actions">' + moneyPick() + agentPick() + '<button class="icon-btn" data-theme-toggle title="theme">' + tinySvg(st.theme == "dark" ? "sun" : "moon") + '</button><button class="icon-btn ' + (st.showWish ? "on" : "") + '" data-wish-toggle>♥</button></div></div>' + (hideQ ? "" : '<div class="search-wrap"><div class="search-box">' + tinySvg("search") + '<input id="q" value="' + freakAttr(st.q) + '" placeholder="search here"/></div></div>') + '<main class="view" id="view">' + body + '</main><nav class="tabbar"><button class="tab ' + (st.tab == "home" ? "on" : "") + '" data-tab="home">' + tinySvg("home") + "<span>Home</span></button><button class=\"tab " + (st.tab == "brands" ? "on" : "") + '" data-tab="brands">' + tinySvg("brands") + "<span>Brands</span></button><button class=\"tab " + (st.tab == "finds" ? "on" : "") + '" data-tab="finds">' + tinySvg("finds") + "<span>Finds</span></button><button class=\"tab " + (st.tab == "ai" ? "on" : "") + '" data-tab="ai">' + tinySvg("ai") + "<span>AI</span></button><button class=\"tab " + (st.tab == "settings" ? "on" : "") + '" data-tab="settings">' + tinySvg("gear") + "<span>Settings</span></button></nav></div>" + sheetBits() + '<div class="toast" id="toast"></div>'
   hookUp()
 }
 
@@ -1059,7 +861,7 @@ function junkAiTxt(t) {
 function siteHelpBits() {
   return [
     "app map: Home = winter/popular spots, logo marquee, creators, deals, glow category rails, fresh grid.",
-    "Brands tab = all brands + logo strip. Finds tab = search/filter/wishlist. Tools = convert/qc/track/size/batch. Settings = look/color/agent/ai.",
+    "Brands tab = all brands + logo strip. Finds tab = search/filter/wishlist. Settings = look/color/agent/ai knobs.",
     "AI tab = this chat. top bar has currency, agent picker, theme, wishlist heart.",
     "item sheet = blurb, purchase via selected agent, copy item code/link, you might like.",
     "bag size ~" + stuff.length + " finds across " + tags.length + " brands.",
@@ -1076,20 +878,13 @@ function sendAi() {
   input.value = ""
   aiBusy = true
   let shopMode = wannaShop(text)
-  let hits = shopMode ? huntFinds(text, 8) : []
+  let hits = shopMode ? huntFinds(text, 12) : []
   let ctx = ""
   if (shopMode && hits.length) ctx += bagCtxBits(hits) + "\n"
-  if (/how |where |what |wishlist|agent|theme|currency|tab|tools|qc/i.test(text)) ctx += siteHelpBits()
+  if (/how |where |what |wishlist|agent|theme|currency|tab|settings|rail|brand/i.test(text)) ctx += siteHelpBits()
   paint()
   let log = document.getElementById("ai-log")
   if (log) log.scrollTop = log.scrollHeight
-
-  if (shopMode && hits.length >= 2) {
-    pushAiMsg({ role: "assistant", content: localFindReply(text, hits), finds: hits })
-    aiBusy = false
-    paint()
-    return
-  }
 
   let asker = window.repBrain && window.repBrain.ask
   if (!asker) {
@@ -1108,7 +903,9 @@ function sendAi() {
     }
     if (!txt && shopMode && hits.length) txt = localFindReply(text, hits)
     if (!txt) txt = "empty brain"
-    pushAiMsg({ role: "assistant", content: txt, finds: shopMode ? hits : [] })
+    let showFinds = shopMode ? hits : []
+    if (!shopMode && /\$|¥|price|cheap|find|hoodie|shoe|dunk|link/i.test(txt) && hits.length) showFinds = hits
+    pushAiMsg({ role: "assistant", content: txt, finds: showFinds })
     aiBusy = false
     paint()
   }).catch(function () {
@@ -1273,61 +1070,6 @@ function hookUp() {
       localStorage.setItem("repshit-theme", "dark")
       popMsg("knobs reset")
       paint()
-    }
-  })
-
-  let toolPaste = document.querySelector("[data-tool-paste]")
-  if (toolPaste) toolPaste.oninput = function () { st.toolPaste = toolPaste.value }
-  let toolQc = document.querySelector("[data-tool-qc]")
-  if (toolQc) toolQc.oninput = function () { st.toolQc = toolQc.value }
-  let toolTrack = document.querySelector("[data-tool-track]")
-  if (toolTrack) toolTrack.oninput = function () { st.toolTrack = toolTrack.value }
-  let toolBatch = document.querySelector("[data-tool-batch]")
-  if (toolBatch) toolBatch.oninput = function () { st.toolBatch = toolBatch.value }
-
-  document.querySelectorAll("[data-tool-flip]").forEach(function (el) {
-    el.onclick = function () {
-      let box = document.querySelector("[data-tool-paste]")
-      if (box) st.toolPaste = box.value
-      paint()
-    }
-  })
-  document.querySelectorAll("[data-tool-qcgo]").forEach(function (el) {
-    el.onclick = function () {
-      let box = document.querySelector("[data-tool-qc]")
-      if (box) st.toolQc = box.value
-      paint()
-    }
-  })
-  document.querySelectorAll("[data-tool-trackgo]").forEach(function (el) {
-    el.onclick = function () {
-      let box = document.querySelector("[data-tool-track]")
-      if (box) st.toolTrack = box.value
-      paint()
-    }
-  })
-  document.querySelectorAll("[data-tool-batchgo]").forEach(function (el) {
-    el.onclick = function () {
-      let box = document.querySelector("[data-tool-batch]")
-      if (box) st.toolBatch = box.value
-      paint()
-    }
-  })
-
-  let shoeFrom = document.querySelector("[data-shoe-from]")
-  if (shoeFrom) shoeFrom.onchange = function () { st.shoeFrom = shoeFrom.value; paint() }
-  let shoeNum = document.querySelector("[data-shoe-num]")
-  if (shoeNum) shoeNum.onchange = function () { st.shoeNum = shoeNum.value; paint() }
-  if (shoeNum) shoeNum.onkeydown = function (e) { if (e.key == "Enter") { st.shoeNum = shoeNum.value; paint() } }
-  let shirtSize = document.querySelector("[data-shirt-size]")
-  if (shirtSize) shirtSize.onchange = function () { st.shirtSize = shirtSize.value; paint() }
-
-  document.querySelectorAll("[data-copy-txt]").forEach(function (el) {
-    el.onclick = function () {
-      let t = el.getAttribute("data-copy-txt") || ""
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(t).then(function () { popMsg("copied") }).catch(function () { popMsg("copy fail") })
-      } else popMsg(t.slice(0, 28))
     }
   })
 

@@ -53,7 +53,7 @@
   var pollMods = ["openai-fast", "openai", "mistral", "deepseek", "openai-large"]
 
   var sys =
-    "you are rep ai in the rep shit app. short chill answers. only talk finds/prices/cards if the user is clearly shopping or bag hits were given. for normal chat or app how-to just answer, do not shove products. bag hits = use them, dont invent. app bits: home rails, brands, finds, tools, wishlist heart, currency, agent picker, theme. light markdown ok."
+    "you are rep ai inside rep shit. talk like a sharp friend, short but useful, remember the whole chat. if bag hits are given, rank them, call out cheapest / best match, mention brand+cat+price, tell them to tap a card for agent buy or copy link, never invent finds. if no bag hits and they arent shopping, just answer the question. app map: home glow rails + deals, brands tab, finds search/wishlist, settings for theme color/agent/money/ai model, wishlist heart, currency, agent picker. light markdown. if confused ask one tight follow up."
 
   var lastHit = 0
   var pollKey = ""
@@ -254,16 +254,16 @@
     var sysFull = sys
     if (bagCtx) sysFull += "\n\nbag hits from the live catalog (use these, do not invent):\n" + String(bagCtx).slice(0, 4500)
     var slim = [{ role: "system", content: sysFull }].concat(
-      (msgs || []).slice(-12).map(function (m) {
-        return { role: m.role, content: String(m.content || "").slice(0, 3500) }
+      (msgs || []).slice(-18).map(function (m) {
+        return { role: m.role, content: String(m.content || "").slice(0, 4000) }
       })
     )
     var pollSlim = slim
-    var pollOnly = (msgs || []).slice(-12).map(function (m) {
+    var pollOnly = (msgs || []).slice(-16).map(function (m) {
       return { role: m.role, content: String(m.content || "").slice(0, 3500) }
     })
     if (bagCtx) {
-      pollOnly = [{ role: "system", content: "rep ai. use these bag hits, dont invent links:\n" + String(bagCtx).slice(0, 2800) }].concat(pollOnly)
+      pollOnly = [{ role: "system", content: "rep ai helper. use ONLY these bag hits when talking finds, dont invent:\n" + String(bagCtx).slice(0, 3200) }].concat(pollOnly)
     }
     var prefer = pollMap[model] || "openai-fast"
     var prefBlock = blockMap[model] || blockMap.auto
