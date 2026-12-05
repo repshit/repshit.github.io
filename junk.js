@@ -717,6 +717,7 @@ function aiBits() {
     if (msg.role == "user") h += '<div class="ai-bubble me">' + freakAttr(msg.content) + "</div>"
     else h += '<div class="ai-bubble bot">' + mdHtml(msg.content) + aiFindBits(msg.finds) + "</div>"
   }
+  if (aiBusy) h += '<div class="ai-spinny"><em>thinking</em><div class="ai-spinny-rail"><i></i></div></div>'
   h += '</div><div class="ai-compose"><input id="ai-q" placeholder="Ask anything" ' + (aiBusy ? "disabled" : "") + '/><button data-ai-send ' + (aiBusy ? "disabled" : "") + ">↑</button></div>"
   h += '<div class="ai-drawer ' + (aiMenuOpen ? "open" : "") + '"><div class="ai-drawer-bg" data-ai-menu-close></div><aside class="ai-drawer-panel"><div class="ai-drawer-head"><strong>chats</strong><button class="ai-pill" data-ai-new type="button">+ new</button></div><div class="ai-chats">'
   for (let i = 0; i < sorted.length; i++) {
@@ -764,8 +765,11 @@ function paint() {
   hookUp()
 }
 
-function looksFindAsk(q) {
-  return /find|show|want|need|looking|cheap|afford|under|budget|recommend|buy|link|nike|jordan|adidas|hoodie|shoe|dunk|yeezy|tee|jacket|pants|ugg|bape|stussy|supreme/i.test(q || "")
+function wannaShop(q) {
+  let s = String(q || "").toLowerCase()
+  if (!s.trim()) return false
+  if (/how (do|does|to)|where (is|are)|what (is|are)|explain|help with|wishlist|currency|agent|theme|tab|tools|qc|tracker/i.test(s) && !/(find|buy|cheap|under \$?\d+)/i.test(s)) return false
+  return /\b(find|show me|looking for|got any|any good|recommend|buy|purchase|cheap|afford|budget|under \$?\d+|link for|w2c)\b/i.test(s) || /\b(nike|jordan|adidas|hoodie|hoodies|shoe|shoes|dunk|yeezy|tee|jacket|pants|ugg|bape|stussy|supreme|balenciaga|chrome hearts)\b/i.test(s) && /\b(find|show|want|need|get|cop|cheap|under|link|buy)\b/i.test(s)
 }
 
 function localFindReply(q, hits) {
@@ -804,13 +808,16 @@ function sendAi() {
   pushAiMsg({ role: "user", content: text })
   input.value = ""
   aiBusy = true
-  let hits = huntFinds(text, 8)
+  let shopMode = wannaShop(text)
+  let hits = shopMode ? huntFinds(text, 8) : []
   let ctx = ""
-  if (hits.length) ctx += bagCtxBits(hits) + "\n"
-  ctx += siteHelpBits()
+  if (shopMode && hits.length) ctx += bagCtxBits(hits) + "\n"
+  if (/how |where |what |wishlist|agent|theme|currency|tab|tools|qc/i.test(text)) ctx += siteHelpBits()
   paint()
+  let log = document.getElementById("ai-log")
+  if (log) log.scrollTop = log.scrollHeight
 
-  if (hits.length >= 2 && looksFindAsk(text)) {
+  if (shopMode && hits.length >= 2) {
     pushAiMsg({ role: "assistant", content: localFindReply(text, hits), finds: hits })
     aiBusy = false
     paint()
@@ -819,7 +826,7 @@ function sendAi() {
 
   let asker = window.repBrain && window.repBrain.ask
   if (!asker) {
-    pushAiMsg({ role: "assistant", content: hits.length ? localFindReply(text, hits) : "brain script missing lol", finds: hits })
+    pushAiMsg({ role: "assistant", content: shopMode && hits.length ? localFindReply(text, hits) : "brain script missing lol", finds: shopMode ? hits : [] })
     aiBusy = false
     paint()
     return
@@ -827,18 +834,18 @@ function sendAi() {
   let chatOnly = []
   let msgs = aiMsgs()
   for (let i = 0; i < msgs.length; i++) chatOnly.push({ role: msgs[i].role, content: msgs[i].content })
-  asker(st.aiModel, chatOnly, ctx).then(function (reply) {
+  asker(st.aiModel, chatOnly, ctx || null).then(function (reply) {
     let txt = reply || ""
     if (junkAiTxt(txt) || /search (for )?it yourself|try searching|use the search|look it up yourself/i.test(txt)) {
-      txt = hits.length ? localFindReply(text, hits) : "models are busy rn, try again in a bit"
+      txt = shopMode && hits.length ? localFindReply(text, hits) : "models are busy rn, try again in a bit"
     }
-    if (!txt && hits.length) txt = localFindReply(text, hits)
+    if (!txt && shopMode && hits.length) txt = localFindReply(text, hits)
     if (!txt) txt = "empty brain"
-    pushAiMsg({ role: "assistant", content: txt, finds: hits })
+    pushAiMsg({ role: "assistant", content: txt, finds: shopMode ? hits : [] })
     aiBusy = false
     paint()
   }).catch(function () {
-    pushAiMsg({ role: "assistant", content: hits.length ? localFindReply(text, hits) : "nah that failed", finds: hits })
+    pushAiMsg({ role: "assistant", content: shopMode && hits.length ? localFindReply(text, hits) : "nah that failed", finds: shopMode ? hits : [] })
     aiBusy = false
     paint()
   })
