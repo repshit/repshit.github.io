@@ -414,7 +414,7 @@ function railBits() {
     let pool = []
     for (let j = 0; j < mixedBag.length && pool.length < 10; j++) if (mixedBag[j].cat == r.id) pool.push(mixedBag[j])
     if (!pool.length) continue
-    h += '<section class="section"><div class="cat-rail"><button class="rail-banner" data-cat="' + freakAttr(r.id) + '"><div class="bg" style="background-image:url(\'' + freakAttr(r.pic) + '\')"></div><div class="shade"></div><div class="txt"><strong>' + freakAttr(r.title) + '</strong><span class="go">VIEW ALL</span></div></button><div class="rail-cards">'
+    h += '<section class="section"><div class="cat-rail"><button class="rail-pic" data-cat="' + freakAttr(r.id) + '" type="button"><img src="' + freakAttr(r.pic) + '" alt="' + freakAttr(r.title) + '" loading="lazy" decoding="async"/></button><div class="rail-cards">'
     for (let k = 0; k < pool.length; k++) h += cardBit(pool[k])
     h += "</div></div></section>"
   }
@@ -438,27 +438,10 @@ function spotInside() {
 
 function homeBits() {
   if (st.spot) return spotInside()
-  let topBrands = []
-  for (let i = 0; i < tags.length && topBrands.length < 16; i++) {
-    let b = tags[i]
-    if (b.tag == "main" && brandPic(b.id)) topBrands.push(b)
-  }
-  if (topBrands.length < 12) {
-    for (let i = 0; i < tags.length && topBrands.length < 16; i++) {
-      if (brandPic(tags[i].id) && topBrands.indexOf(tags[i]) < 0) topBrands.push(tags[i])
-    }
-  }
   let fresh = mixedBag.slice(0, 18)
   let dealRow = dealsBag.slice(0, 16)
-  let h = spotRow() + catRow() + logoRow() + creatorRow()
-  h += '<section class="section"><div class="section-head"><h2>Brands</h2><button class="linkish" data-tab="brands">See all</button></div><div class="brand-strip">'
-  for (let i = 0; i < topBrands.length; i++) {
-    let b = topBrands[i]
-    let thumb = brandPic(b.id)
-    let src = thumb.indexOf("gfx/") == 0 ? thumb : picFast(thumb)
-    h += '<button class="brand-pill" data-brand="' + freakAttr(b.id) + '"><div class="brand-avatar">' + imgTag(src) + '</div><small>' + freakAttr(b.name) + "</small></button>"
-  }
-  h += '</div></section><section class="section"><div class="section-head"><h2>Deals</h2><button class="linkish" data-tab="finds">Shop</button></div><div class="product-row">'
+  let h = spotRow() + logoRow() + creatorRow()
+  h += '<section class="section"><div class="section-head"><h2>Deals</h2><button class="linkish" data-tab="finds">Shop</button></div><div class="product-row">'
   for (let i = 0; i < dealRow.length; i++) h += cardBit(dealRow[i])
   h += "</div></section>"
   h += railBits()
@@ -650,7 +633,7 @@ function paint() {
   applyTheme()
   let root = document.getElementById("box")
   let body = st.tab == "home" ? homeBits() : st.tab == "brands" ? brandsBits() : st.tab == "finds" ? findsBits() : st.tab == "ai" ? aiBits() : toolsBits()
-  root.innerHTML = '<div class="app-shell"><div class="topbar"><div class="brand-mark">rep <span>shit</span></div><div class="top-actions">' + moneyPick() + agentPick() + '<button class="icon-btn" data-theme-toggle title="theme">' + tinySvg(st.theme == "dark" ? "sun" : "moon") + '</button><button class="icon-btn ' + (st.showWish ? "on" : "") + '" data-wish-toggle>♥</button></div></div><div class="search-wrap"><div class="search-box">' + tinySvg("search") + '<input id="q" value="' + freakAttr(st.q) + '" placeholder="Search here you fucking dipshit"/></div></div><main class="view" id="view">' + body + '</main><nav class="tabbar"><button class="tab ' + (st.tab == "home" ? "on" : "") + '" data-tab="home">' + tinySvg("home") + "<span>Home</span></button><button class=\"tab " + (st.tab == "brands" ? "on" : "") + '" data-tab="brands">' + tinySvg("brands") + "<span>Brands</span></button><button class=\"tab " + (st.tab == "finds" ? "on" : "") + '" data-tab="finds">' + tinySvg("finds") + "<span>Finds</span></button><button class=\"tab " + (st.tab == "ai" ? "on" : "") + '" data-tab="ai">' + tinySvg("ai") + "<span>AI</span></button><button class=\"tab " + (st.tab == "tools" ? "on" : "") + '" data-tab="tools">' + tinySvg("tools") + "<span>Tools</span></button></nav></div>" + sheetBits() + '<div class="toast" id="toast"></div>'
+  root.innerHTML = '<div class="app-shell"><div class="topbar"><div class="brand-mark">rep <span>shit</span></div><div class="top-actions">' + moneyPick() + agentPick() + '<button class="icon-btn" data-theme-toggle title="theme">' + tinySvg(st.theme == "dark" ? "sun" : "moon") + '</button><button class="icon-btn ' + (st.showWish ? "on" : "") + '" data-wish-toggle>♥</button></div></div><div class="search-wrap"><div class="search-box">' + tinySvg("search") + '<input id="q" value="' + freakAttr(st.q) + '" placeholder="search here you fucking dipshit"/></div></div><main class="view" id="view">' + body + '</main><nav class="tabbar"><button class="tab ' + (st.tab == "home" ? "on" : "") + '" data-tab="home">' + tinySvg("home") + "<span>Home</span></button><button class=\"tab " + (st.tab == "brands" ? "on" : "") + '" data-tab="brands">' + tinySvg("brands") + "<span>Brands</span></button><button class=\"tab " + (st.tab == "finds" ? "on" : "") + '" data-tab="finds">' + tinySvg("finds") + "<span>Finds</span></button><button class=\"tab " + (st.tab == "ai" ? "on" : "") + '" data-tab="ai">' + tinySvg("ai") + "<span>AI</span></button><button class=\"tab " + (st.tab == "tools" ? "on" : "") + '" data-tab="tools">' + tinySvg("tools") + "<span>Tools</span></button></nav></div>" + sheetBits() + '<div class="toast" id="toast"></div>'
   hookUp()
 }
 

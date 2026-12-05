@@ -123,14 +123,10 @@ svg{width:18px;height:18px;flex:0 0 auto;display:block}
 .creator-card img{width:100%;height:100%;object-fit:cover}
 .creator-card small{display:block;font-size:10px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
-.cat-rail{display:flex;gap:10px;overflow-x:auto;padding:2px 0 16px;scrollbar-width:none;align-items:stretch}
+.cat-rail{display:flex;gap:10px;overflow-x:auto;padding:2px 0 16px;scrollbar-width:none;align-items:flex-start}
 .cat-rail::-webkit-scrollbar{display:none}
-.rail-banner{flex:0 0 158px;width:158px;height:248px;border-radius:16px;overflow:hidden;position:relative;border:1px solid var(--line);text-align:center;background:#050505;box-shadow:0 0 28px rgba(245,197,66,.18)}
-.rail-banner .bg{position:absolute;inset:0;background-size:contain;background-repeat:no-repeat;background-position:center center;filter:saturate(1.15) contrast(1.05)}
-.rail-banner .shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.08),rgba(0,0,0,.05) 45%,rgba(0,0,0,.78))}
-.rail-banner .txt{position:relative;z-index:1;height:100%;padding:12px 10px;display:flex;flex-direction:column;align-items:center;justify-content:space-between}
-.rail-banner strong{font-size:18px;letter-spacing:.04em;color:#fff;text-shadow:0 0 18px rgba(245,197,66,.55)}
-.rail-banner .go{display:inline-flex;align-items:center;justify-content:center;min-width:96px;height:30px;padding:0 12px;border-radius:8px;border:1px solid rgba(245,197,66,.7);color:#ffe9a8;font-size:10px;font-weight:800;background:rgba(0,0,0,.5);box-shadow:0 0 14px rgba(245,197,66,.35);text-align:center}
+.rail-pic{flex:0 0 auto;padding:0;border:0;background:transparent;border-radius:14px;overflow:hidden;line-height:0}
+.rail-pic img{height:220px;width:auto;max-width:170px;display:block;object-fit:contain;border-radius:14px}
 .rail-cards{display:flex;gap:10px;align-items:stretch}
 
 .product-card{flex:0 0 auto;width:148px;background:var(--bg2);border:1px solid var(--line);border-radius:14px;overflow:hidden;text-align:left;position:relative}
