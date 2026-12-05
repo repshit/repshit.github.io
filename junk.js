@@ -640,7 +640,13 @@ function knobsBits() {
   for (let i = 0; i < agentGuys.length; i++) h += '<option value="' + freakAttr(agentGuys[i].id) + '"' + (st.agent == agentGuys[i].id ? " selected" : "") + ">" + freakAttr(agentGuys[i].name) + "</option>"
   h += "</select></div>"
   h += '<div class="knob-row"><span>open buys</span><div class="knob-seg"><button type="button" class="' + (!st.sameTab ? "on" : "") + '" data-knob-sametab="0">new tab</button><button type="button" class="' + (st.sameTab ? "on" : "") + '" data-knob-sametab="1">same tab</button></div></div>'
-  h += '<div class="knob-row"><span>grid chunk</span><select data-knob-chunk class="knob-sel"><option value="24"' + (st.pageSize == 24 ? " selected" : "") + ">24</option><option value="36"' + (st.pageSize == 36 ? " selected" : "") + ">36</option><option value="48"' + (st.pageSize == 48 ? " selected" : "") + ">48</option><option value="72"' + (st.pageSize == 72 ? " selected" : "") + ">72</option></select></div>"
+  h += '<div class="knob-row"><span>grid chunk</span><select data-knob-chunk class="knob-sel">'
+  let chunks = [24, 36, 48, 72]
+  for (let i = 0; i < chunks.length; i++) {
+    let n = chunks[i]
+    h += '<option value="' + n + '"' + (st.pageSize == n ? " selected" : "") + ">" + n + "</option>"
+  }
+  h += "</select></div>"
   h += "</div>"
 
   h += '<div class="knob-block"><div class="knob-head">ai</div>'
@@ -1356,9 +1362,11 @@ function kickoff() {
   applyTheme()
   let box = document.getElementById("box")
   box.innerHTML = '<div style="padding:24px;color:#8a8a8a">loading finds...</div>'
+  let base = ""
+  try { base = new URL(".", location.href).href } catch (e) { base = "" }
   Promise.all([
-    fetch("bag.json").then(function (r) { return r.json() }),
-    fetch("creators.json").then(function (r) { return r.ok ? r.json() : [] }).catch(function () { return [] }),
+    fetch(base + "bag.json", { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error("bag " + r.status); return r.json() }),
+    fetch(base + "creators.json", { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : [] }).catch(function () { return [] }),
   ]).then(function (pair) {
     window.BAG = pair[0]
     creators = pair[1] || []
@@ -1369,3 +1377,4 @@ function kickoff() {
 }
 
 kickoff()
+
