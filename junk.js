@@ -6,9 +6,10 @@ let mixedBag = []
 let hotBag = []
 let brandPicMemo = {}
 let creators = []
-let aiMsgs = []
 let aiBusy = false
 let agentOpen = false
+let aiChats = []
+let aiChatId = localStorage.getItem("repshit-ai-chat") || ""
 
 let moneyRates = { USD: 1, EUR: 0.92, GBP: 0.79, CAD: 1.36, AUD: 1.52, CNY: 7.2 }
 let moneySym = { USD: "$", EUR: "€", GBP: "£", CAD: "C$", AUD: "A$", CNY: "¥" }
@@ -28,6 +29,66 @@ let st = {
   theme: localStorage.getItem("repshit-theme") || "dark",
   aiModel: localStorage.getItem("repshit-ai") || "auto",
 }
+
+function loadAiChats() {
+  try { aiChats = JSON.parse(localStorage.getItem("repshit-ai-chats") || "[]") || [] } catch (e) { aiChats = [] }
+  if (!aiChats.length) {
+    let id = "c" + Date.now()
+    aiChats = [{ id: id, title: "new chat", updated: Date.now(), msgs: [] }]
+    aiChatId = id
+    dumpAiChats()
+  }
+  if (!aiChatId || !aiChats.filter(function (c) { return c.id == aiChatId }).length) aiChatId = aiChats[0].id
+}
+
+function dumpAiChats() {
+  localStorage.setItem("repshit-ai-chats", JSON.stringify(aiChats.slice(0, 40)))
+  localStorage.setItem("repshit-ai-chat", aiChatId)
+}
+
+function curChat() {
+  for (let i = 0; i < aiChats.length; i++) if (aiChats[i].id == aiChatId) return aiChats[i]
+  return aiChats[0]
+}
+
+function aiMsgs() {
+  let c = curChat()
+  return (c && c.msgs) || []
+}
+
+function setAiMsgs(msgs) {
+  let c = curChat()
+  if (!c) return
+  c.msgs = msgs
+  c.updated = Date.now()
+  if ((!c.title || c.title == "new chat") && msgs.length) {
+    let first = msgs[0]
+    if (first && first.role == "user") c.title = String(first.content || "chat").slice(0, 42)
+  }
+  dumpAiChats()
+}
+
+function pushAiMsg(msg) {
+  let msgs = aiMsgs().slice()
+  msgs.push(msg)
+  setAiMsgs(msgs)
+}
+
+function newAiChat() {
+  let id = "c" + Date.now() + Math.floor(Math.random() * 99)
+  aiChats.unshift({ id: id, title: "new chat", updated: Date.now(), msgs: [] })
+  aiChatId = id
+  dumpAiChats()
+}
+
+function nukeAiChat(id) {
+  aiChats = aiChats.filter(function (c) { return c.id != id })
+  if (!aiChats.length) newAiChat()
+  else if (aiChatId == id) aiChatId = aiChats[0].id
+  dumpAiChats()
+}
+
+loadAiChats()
 
 let catsTop = ["All","Hoodies","Tops","Jackets","Pants","Shoes","Shorts","Tracksuits","Sweaters","Accessories","Bags","Jewelry","Watches","Home","Tech","Sports","Women"]
 
@@ -504,21 +565,43 @@ function toolsBits() {
 
 function huntFinds(q, lim) {
   lim = lim || 8
-  let words = String(q || "").toLowerCase().split(/[^a-z0-9+]+/).filter(function (w) { return w.length > 1 })
+  let raw = String(q || "").toLowerCase()
+  let words = raw.split(/[^a-z0-9+]+/).filter(function (w) { return w.length > 1 })
   if (!words.length) return []
+  let wantCheap = /cheap|afford|budget|low.?price|under|inexpensive|fairly cheap/i.test(raw)
+  let maxCash = 0
+  let under = raw.match(/under\s*\$?\s*(\d+)/)
+  if (under) maxCash = Number(under[1])
   let scored = []
   for (let i = 0; i < stuff.length; i++) {
     let it = stuff[i]
-    let blob = ((it.name || "") + " " + brandTxt(it.brand) + " " + (it.cat || "") + " " + (it.desc || "") + " " + (it.brand || "")).toLowerCase()
+    let brand = brandTxt(it.brand).toLowerCase()
+    let blob = ((it.name || "") + " " + brand + " " + (it.cat || "") + " " + (it.desc || "") + " " + (it.brand || "")).toLowerCase()
     let score = 0
     for (let w = 0; w < words.length; w++) {
-      if (blob.indexOf(words[w]) >= 0) score += words[w].length > 3 ? 3 : 2
-      if ((it.name || "").toLowerCase().indexOf(words[w]) == 0) score += 2
+      let word = words[w]
+      if (/find|show|want|need|looking|recommend|cheap|fairly|link|buy|with|that|this|some|please|me|for|the|and|under/.test(word)) continue
+      if (blob.indexOf(word) >= 0) score += word.length > 3 ? 4 : 2
+      if ((it.name || "").toLowerCase().indexOf(word) >= 0) score += 2
+      if (brand.indexOf(word) >= 0) score += 3
+      if (String(it.cat || "").toLowerCase().indexOf(word) >= 0) score += 2
     }
-    if (/find|show|want|need|looking|recommend|cheap|best|link|buy|hoodie|shoe|jordan|dunk|yeezy/i.test(q) && score > 0) score += 1
-    if (score > 0) scored.push({ it: it, score: score })
+    if (score <= 0) continue
+    if (wantCheap) {
+      if (it.price <= 25) score += 6
+      else if (it.price <= 40) score += 3
+      else if (it.price <= 55) score += 1
+      else score -= 2
+    }
+    if (maxCash && it.price > maxCash) continue
+    if (/shoe|dunk|jordan|yeezy|af1|force/i.test(raw) && /shoes/i.test(it.cat || "")) score += 3
+    if (/hoodie/i.test(raw) && /hoodie/i.test(it.cat || "")) score += 3
+    scored.push({ it: it, score: score })
   }
-  scored.sort(function (a, b) { return b.score - a.score || a.it.price - b.it.price })
+  scored.sort(function (a, b) {
+    if (wantCheap) return b.score - a.score || a.it.price - b.it.price
+    return b.score - a.score || a.it.price - b.it.price
+  })
   let out = []
   let seen = {}
   for (let i = 0; i < scored.length && out.length < lim; i++) {
@@ -577,7 +660,14 @@ function aiFindBits(finds) {
 
 function aiBits() {
   let mods = (window.repBrain && window.repBrain.mods) || [{ id: "auto", label: "auto", group: "AUTO" }]
-  let h = '<div class="ai-wrap"><div class="ai-head"><h2>rep ai</h2><select class="ai-mods" data-ai-model>'
+  let msgs = aiMsgs()
+  let sorted = aiChats.slice().sort(function (a, b) { return (b.updated || 0) - (a.updated || 0) })
+  let h = '<div class="ai-shell"><aside class="ai-side"><div class="ai-side-top"><button class="newish" data-ai-new type="button">+ new</button></div><div class="ai-chats">'
+  for (let i = 0; i < sorted.length; i++) {
+    let c = sorted[i]
+    h += '<button class="ai-chat-btn ' + (c.id == aiChatId ? "on" : "") + '" data-ai-open="' + freakAttr(c.id) + '" type="button"><b>' + freakAttr(c.title || "chat") + '</b><span>' + (c.msgs && c.msgs.length ? c.msgs.length + " msgs" : "empty") + '</span></button>'
+  }
+  h += '</div></aside><div class="ai-main"><div class="ai-head"><h2>rep ai</h2><select class="ai-mods" data-ai-model>'
   let last = ""
   for (let i = 0; i < mods.length; i++) {
     let m = mods[i]
@@ -590,13 +680,13 @@ function aiBits() {
   }
   if (last) h += "</optgroup>"
   h += '</select></div><div class="ai-log" id="ai-log">'
-  if (!aiMsgs.length) h += '<div class="ai-empty"><strong>What can I help with?</strong></div>'
-  for (let i = 0; i < aiMsgs.length; i++) {
-    let msg = aiMsgs[i]
+  if (!msgs.length) h += '<div class="ai-empty"><strong>What can I help with?</strong></div>'
+  for (let i = 0; i < msgs.length; i++) {
+    let msg = msgs[i]
     if (msg.role == "user") h += '<div class="ai-bubble me">' + freakAttr(msg.content) + "</div>"
     else h += '<div class="ai-bubble bot">' + mdHtml(msg.content) + aiFindBits(msg.finds) + "</div>"
   }
-  h += '</div><div class="ai-compose"><input id="ai-q" placeholder="Ask anything" ' + (aiBusy ? "disabled" : "") + '/><button data-ai-send ' + (aiBusy ? "disabled" : "") + ">↑</button></div></div>"
+  h += '</div><div class="ai-compose"><input id="ai-q" placeholder="Ask anything" ' + (aiBusy ? "disabled" : "") + '/><button data-ai-send ' + (aiBusy ? "disabled" : "") + ">↑</button></div></div></div>"
   return h
 }
 
@@ -658,21 +748,33 @@ function junkAiTxt(t) {
   return /free limit|every 45 second|unlimited replies|pollinations api key|please wait \d+ second|rate limit|too many requests/i.test(s)
 }
 
+function siteHelpBits() {
+  return [
+    "app map: Home = winter/popular spots, logo marquee, creators, deals, glow category rails, fresh grid.",
+    "Brands tab = all brands + logo strip. Finds tab = search/filter/wishlist. Tools = QC/tracker/convert/size.",
+    "AI tab = this chat. top bar has currency, agent picker, theme, wishlist heart.",
+    "item sheet = blurb, purchase via selected agent, copy item code/link, you might like.",
+    "bag size ~" + stuff.length + " finds across " + tags.length + " brands.",
+  ].join(" ")
+}
+
 function sendAi() {
   if (aiBusy) return
   let input = document.getElementById("ai-q")
   if (!input) return
   let text = input.value.trim()
   if (!text) return
-  aiMsgs.push({ role: "user", content: text })
+  pushAiMsg({ role: "user", content: text })
   input.value = ""
   aiBusy = true
   let hits = huntFinds(text, 8)
-  let ctx = hits.length ? bagCtxBits(hits) : ""
+  let ctx = ""
+  if (hits.length) ctx += bagCtxBits(hits) + "\n"
+  ctx += siteHelpBits()
   paint()
 
   if (hits.length >= 2 && looksFindAsk(text)) {
-    aiMsgs.push({ role: "assistant", content: localFindReply(text, hits), finds: hits })
+    pushAiMsg({ role: "assistant", content: localFindReply(text, hits), finds: hits })
     aiBusy = false
     paint()
     return
@@ -680,13 +782,14 @@ function sendAi() {
 
   let asker = window.repBrain && window.repBrain.ask
   if (!asker) {
-    aiMsgs.push({ role: "assistant", content: hits.length ? localFindReply(text, hits) : "brain script missing lol", finds: hits })
+    pushAiMsg({ role: "assistant", content: hits.length ? localFindReply(text, hits) : "brain script missing lol", finds: hits })
     aiBusy = false
     paint()
     return
   }
   let chatOnly = []
-  for (let i = 0; i < aiMsgs.length; i++) chatOnly.push({ role: aiMsgs[i].role, content: aiMsgs[i].content })
+  let msgs = aiMsgs()
+  for (let i = 0; i < msgs.length; i++) chatOnly.push({ role: msgs[i].role, content: msgs[i].content })
   asker(st.aiModel, chatOnly, ctx).then(function (reply) {
     let txt = reply || ""
     if (junkAiTxt(txt) || /search (for )?it yourself|try searching|use the search|look it up yourself/i.test(txt)) {
@@ -694,11 +797,11 @@ function sendAi() {
     }
     if (!txt && hits.length) txt = localFindReply(text, hits)
     if (!txt) txt = "empty brain"
-    aiMsgs.push({ role: "assistant", content: txt, finds: hits })
+    pushAiMsg({ role: "assistant", content: txt, finds: hits })
     aiBusy = false
     paint()
   }).catch(function () {
-    aiMsgs.push({ role: "assistant", content: hits.length ? localFindReply(text, hits) : "nah that failed", finds: hits })
+    pushAiMsg({ role: "assistant", content: hits.length ? localFindReply(text, hits) : "nah that failed", finds: hits })
     aiBusy = false
     paint()
   })
@@ -875,10 +978,25 @@ function hookUp() {
   document.querySelectorAll("[data-ai-send]").forEach(function (el) {
     el.onclick = sendAi
   })
+  document.querySelectorAll("[data-ai-new]").forEach(function (el) {
+    el.onclick = function () {
+      newAiChat()
+      paint()
+    }
+  })
+  document.querySelectorAll("[data-ai-open]").forEach(function (el) {
+    el.onclick = function () {
+      aiChatId = el.getAttribute("data-ai-open")
+      dumpAiChats()
+      paint()
+    }
+  })
   let aiQ = document.getElementById("ai-q")
   if (aiQ) aiQ.onkeydown = function (e) {
     if (e.key == "Enter") sendAi()
   }
+  let aiLog = document.getElementById("ai-log")
+  if (aiLog) aiLog.scrollTop = aiLog.scrollHeight
 }
 
 function looksCold(it) {
