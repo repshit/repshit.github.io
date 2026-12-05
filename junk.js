@@ -659,55 +659,85 @@ function knobsBits() {
 }
 
 function huntFinds(q, lim) {
-  lim = lim || 12
+  lim = lim || 16
   let raw = String(q || "").toLowerCase()
   let words = raw.split(/[^a-z0-9+]+/).filter(function (w) { return w.length > 1 })
   if (!words.length) return []
-  let wantCheap = /cheap|afford|budget|low.?price|under|inexpensive|fairly cheap|lowkey price/i.test(raw)
+  let wantCheap = /cheap|afford|budget|low.?price|under|inexpensive|fairly cheap|lowkey price|banger for cheap|low price/i.test(raw)
+  let wantBest = /best|1:1|closest|highest|top tier|premium|good batch/i.test(raw)
   let maxCash = 0
-  let under = raw.match(/under\s*\$?\s*(\d+)/)
+  let under = raw.match(/under\s*\$?\s*(\d+)/) || raw.match(/below\s*\$?\s*(\d+)/) || raw.match(/max\s*\$?\s*(\d+)/)
   if (under) maxCash = Number(under[1])
+  let around = raw.match(/(?:around|about|~)\s*\$?\s*(\d+)/)
+  let nearCash = around ? Number(around[1]) : 0
+  let skip = /^(find|show|want|need|looking|recommend|cheap|fairly|link|buy|with|that|this|some|please|me|for|the|and|under|got|any|good|best|from|have|you|can|get|cop|w2c|like|just|really|also|still|into)$/
   let scored = []
   for (let i = 0; i < stuff.length; i++) {
     let it = stuff[i]
     let brand = brandTxt(it.brand).toLowerCase()
     let nm = (it.name || "").toLowerCase()
-    let blob = (nm + " " + brand + " " + (it.cat || "") + " " + (it.desc || "") + " " + (it.brand || "") + " " + (it.batch || "") + " " + (it.seller || "")).toLowerCase()
+    let cat = String(it.cat || "").toLowerCase()
+    let batch = String(it.batch || "").toLowerCase()
+    let blob = (nm + " " + brand + " " + cat + " " + (it.desc || "") + " " + (it.brand || "") + " " + batch + " " + (it.seller || "")).toLowerCase()
     let score = 0
+    let hits = 0
     for (let w = 0; w < words.length; w++) {
       let word = words[w]
-      if (/find|show|want|need|looking|recommend|cheap|fairly|link|buy|with|that|this|some|please|me|for|the|and|under|got|any|good|best/.test(word)) continue
-      if (blob.indexOf(word) >= 0) score += word.length > 3 ? 5 : 2
-      if (nm.indexOf(word) >= 0) score += 3
-      if (brand.indexOf(word) >= 0) score += 4
-      if (String(it.cat || "").toLowerCase().indexOf(word) >= 0) score += 3
-      if (String(it.batch || "").toLowerCase().indexOf(word) >= 0) score += 2
+      if (skip.test(word)) continue
+      if (blob.indexOf(word) >= 0) { score += word.length > 3 ? 6 : 3; hits++ }
+      if (nm.indexOf(word) >= 0) score += 4
+      if (brand == word || brand.indexOf(word) >= 0) score += 7
+      if (cat.indexOf(word) >= 0) score += 4
+      if (batch.indexOf(word) >= 0) score += 3
     }
-    if (score <= 0) continue
+    if (score <= 0 || hits <= 0) continue
     if (wantCheap) {
-      if (it.price <= 20) score += 8
-      else if (it.price <= 35) score += 5
-      else if (it.price <= 50) score += 2
-      else score -= 3
+      if (it.price <= 18) score += 10
+      else if (it.price <= 30) score += 7
+      else if (it.price <= 45) score += 3
+      else if (it.price <= 70) score -= 1
+      else score -= 5
+    }
+    if (wantBest) {
+      if (it.rating >= 4.6) score += 5
+      if (it.price >= 40 && it.price <= 120) score += 3
+      if (/aaa|best|1:1|top/i.test(batch + " " + (it.desc || ""))) score += 4
     }
     if (maxCash && it.price > maxCash) continue
-    if (/shoe|dunk|jordan|yeezy|af1|force|samba|campus|sneaker/i.test(raw) && /shoes/i.test(it.cat || "")) score += 4
-    if (/hoodie/i.test(raw) && /hoodie/i.test(it.cat || "")) score += 4
-    if (/jacket|puffer|coat/i.test(raw) && /jacket/i.test(it.cat || "")) score += 4
-    if (/tee|shirt|top/i.test(raw) && /top/i.test(it.cat || "")) score += 3
-    if (it.deal) score += 2
+    if (nearCash) {
+      let d = Math.abs(it.price - nearCash)
+      if (d <= 8) score += 6
+      else if (d <= 18) score += 3
+      else if (d > 40) score -= 2
+    }
+    if (/shoe|dunk|jordan|yeezy|af1|force|samba|campus|sneaker|foam|slide|boot/i.test(raw) && /shoe/i.test(cat)) score += 5
+    if (/hoodie|crewneck|sweatshirt/i.test(raw) && /hoodie|sweater/i.test(cat)) score += 5
+    if (/jacket|puffer|coat|nuptse|moncler/i.test(raw) && /jacket/i.test(cat)) score += 5
+    if (/tee|shirt|jersey|top/i.test(raw) && /top|shirt/i.test(cat)) score += 4
+    if (/pant|cargo|jean|sweatpant/i.test(raw) && /pant/i.test(cat)) score += 4
+    if (/short/i.test(raw) && /short/i.test(cat)) score += 4
+    if (/hat|cap|beanie/i.test(raw) && /access/i.test(cat)) score += 2
+    if (it.deal) score += 3
+    if (it.winter && /winter|puffer|cold|warm/i.test(raw)) score += 3
+    if (it.rating >= 4.5) score += 2
     scored.push({ it: it, score: score })
   }
   scored.sort(function (a, b) {
     if (wantCheap) return b.score - a.score || a.it.price - b.it.price
+    if (wantBest) return b.score - a.score || (b.it.rating || 0) - (a.it.rating || 0) || b.it.price - a.it.price
     return b.score - a.score || a.it.price - b.it.price
   })
   let out = []
   let seen = {}
+  let brandsHit = {}
   for (let i = 0; i < scored.length && out.length < lim; i++) {
-    if (seen[scored[i].it.id]) continue
-    seen[scored[i].it.id] = 1
-    out.push(scored[i].it)
+    let it = scored[i].it
+    if (seen[it.id]) continue
+    let b = it.brand || "?"
+    if (brandsHit[b] >= 3 && out.length >= 6) continue
+    brandsHit[b] = (brandsHit[b] || 0) + 1
+    seen[it.id] = 1
+    out.push(it)
   }
   return out
 }
@@ -837,8 +867,10 @@ function paint() {
 function wannaShop(q) {
   let s = String(q || "").toLowerCase()
   if (!s.trim()) return false
-  if (/how (do|does|to)|where (is|are)|what (is|are)|explain|help with|wishlist|currency|agent|theme|tab|tools|qc|tracker/i.test(s) && !/(find|buy|cheap|under \$?\d+)/i.test(s)) return false
-  return /\b(find|show me|looking for|got any|any good|recommend|buy|purchase|cheap|afford|budget|under \$?\d+|link for|w2c)\b/i.test(s) || /\b(nike|jordan|adidas|hoodie|hoodies|shoe|shoes|dunk|yeezy|tee|jacket|pants|ugg|bape|stussy|supreme|balenciaga|chrome hearts)\b/i.test(s) && /\b(find|show|want|need|get|cop|cheap|under|link|buy)\b/i.test(s)
+  if (/how (do|does|to)|where (is|are)|what (is|are)|explain|help with|wishlist|currency|agent|theme|tab|settings|qc|tracker|model/i.test(s) && !/(find|buy|cheap|under \$?\d+|w2c|link|hoodie|shoe|dunk|jacket)/i.test(s)) return false
+  if (/\b(find|show me|looking for|got any|any good|recommend|buy|purchase|cheap|afford|budget|under \$?\d+|link for|w2c|cop me|pull up|hook me|search for)\b/i.test(s)) return true
+  if (/\b(nike|jordan|adidas|hoodie|hoodies|shoe|shoes|dunk|yeezy|tee|jacket|pants|ugg|bape|stussy|supreme|balenciaga|chrome hearts|moncler|stone island|corteiz|trapstar|sp5der|hellstar|arc.?teryx|tnf|north face|samba|campus|af1|force|puffer|nuptse)\b/i.test(s)) return true
+  return false
 }
 
 function localFindReply(q, hits) {
@@ -878,9 +910,10 @@ function sendAi() {
   input.value = ""
   aiBusy = true
   let shopMode = wannaShop(text)
-  let hits = shopMode ? huntFinds(text, 12) : []
+  let hits = shopMode ? huntFinds(text, 16) : huntFinds(text, 8)
+  if (!shopMode && hits.length >= 3) shopMode = true
   let ctx = ""
-  if (shopMode && hits.length) ctx += bagCtxBits(hits) + "\n"
+  if (hits.length) ctx += bagCtxBits(hits) + "\n"
   if (/how |where |what |wishlist|agent|theme|currency|tab|settings|rail|brand/i.test(text)) ctx += siteHelpBits()
   paint()
   let log = document.getElementById("ai-log")
@@ -888,7 +921,7 @@ function sendAi() {
 
   let asker = window.repBrain && window.repBrain.ask
   if (!asker) {
-    pushAiMsg({ role: "assistant", content: shopMode && hits.length ? localFindReply(text, hits) : "brain script missing lol", finds: shopMode ? hits : [] })
+    pushAiMsg({ role: "assistant", content: hits.length ? localFindReply(text, hits) : "brain script missing lol", finds: shopMode ? hits : [] })
     aiBusy = false
     paint()
     return
@@ -898,18 +931,17 @@ function sendAi() {
   for (let i = 0; i < msgs.length; i++) chatOnly.push({ role: msgs[i].role, content: msgs[i].content })
   asker(st.aiModel, chatOnly, ctx || null).then(function (reply) {
     let txt = reply || ""
-    if (junkAiTxt(txt) || /search (for )?it yourself|try searching|use the search|look it up yourself/i.test(txt)) {
-      txt = shopMode && hits.length ? localFindReply(text, hits) : "models are busy rn, try again in a bit"
+    if (junkAiTxt(txt) || /search (for )?it yourself|try searching|use the search|look it up yourself|i (don.t|do not) have (access|any)|cannot (browse|search)/i.test(txt)) {
+      txt = hits.length ? localFindReply(text, hits) : "models are busy rn, try again in a bit"
     }
-    if (!txt && shopMode && hits.length) txt = localFindReply(text, hits)
+    if (!txt && hits.length) txt = localFindReply(text, hits)
     if (!txt) txt = "empty brain"
-    let showFinds = shopMode ? hits : []
-    if (!shopMode && /\$|¥|price|cheap|find|hoodie|shoe|dunk|link/i.test(txt) && hits.length) showFinds = hits
+    let showFinds = shopMode || hits.length >= 2 ? hits : []
     pushAiMsg({ role: "assistant", content: txt, finds: showFinds })
     aiBusy = false
     paint()
   }).catch(function () {
-    pushAiMsg({ role: "assistant", content: shopMode && hits.length ? localFindReply(text, hits) : "nah that failed", finds: shopMode ? hits : [] })
+    pushAiMsg({ role: "assistant", content: hits.length ? localFindReply(text, hits) : "nah that failed", finds: shopMode ? hits : [] })
     aiBusy = false
     paint()
   })

@@ -53,7 +53,7 @@
   var pollMods = ["openai-fast", "openai", "mistral", "deepseek", "openai-large"]
 
   var sys =
-    "you are rep ai inside rep shit. talk like a sharp friend, short but useful, remember the whole chat. if bag hits are given, rank them, call out cheapest / best match, mention brand+cat+price, tell them to tap a card for agent buy or copy link, never invent finds. if no bag hits and they arent shopping, just answer the question. app map: home glow rails + deals, brands tab, finds search/wishlist, settings for theme color/agent/money/ai model, wishlist heart, currency, agent picker. light markdown. if confused ask one tight follow up."
+    "you are rep ai inside rep shit. talk like a sharp friend who actually shops hauls. keep replies tight but useful, remember the whole chat thread. when bag hits are given: pick a winner first, then 2-3 runners, call out cheapest vs best match, always brand+cat+price, mention deal tags if any, tell them to tap a card for agent buy or copy link. NEVER invent finds, prices, sellers, or links that arent in bag hits. if they ask budget/under $X stick to that. if they name a brand/model match that hard. if no bag hits and they arent shopping, just answer. app map: home glow rails + deals, brands, finds search/wishlist, settings for theme/agent/money/ai model. light markdown. one follow up max when confused."
 
   var lastHit = 0
   var pollKey = ""
@@ -147,8 +147,8 @@
       return post("https://blockrun.ai/api/v1/chat/completions", {
         model: model,
         messages: slim,
-        temperature: 0.55,
-        max_tokens: 900,
+        temperature: 0.42,
+        max_tokens: 1100,
       }, { Authorization: "Bearer not-needed-for-free-models" })
         .then(function (got) {
           lastHit = Date.now()
@@ -252,18 +252,18 @@
 
   function ask(model, msgs, bagCtx) {
     var sysFull = sys
-    if (bagCtx) sysFull += "\n\nbag hits from the live catalog (use these, do not invent):\n" + String(bagCtx).slice(0, 4500)
+    if (bagCtx) sysFull += "\n\nlive bag hits (ONLY source of truth for finds — rank these, do not invent):\n" + String(bagCtx).slice(0, 6500)
     var slim = [{ role: "system", content: sysFull }].concat(
-      (msgs || []).slice(-18).map(function (m) {
-        return { role: m.role, content: String(m.content || "").slice(0, 4000) }
+      (msgs || []).slice(-22).map(function (m) {
+        return { role: m.role, content: String(m.content || "").slice(0, 4500) }
       })
     )
     var pollSlim = slim
-    var pollOnly = (msgs || []).slice(-16).map(function (m) {
-      return { role: m.role, content: String(m.content || "").slice(0, 3500) }
+    var pollOnly = (msgs || []).slice(-18).map(function (m) {
+      return { role: m.role, content: String(m.content || "").slice(0, 3800) }
     })
     if (bagCtx) {
-      pollOnly = [{ role: "system", content: "rep ai helper. use ONLY these bag hits when talking finds, dont invent:\n" + String(bagCtx).slice(0, 3200) }].concat(pollOnly)
+      pollOnly = [{ role: "system", content: "rep ai helper. shop from ONLY these bag hits. pick best + cheapest. never invent links/prices:\n" + String(bagCtx).slice(0, 4200) }].concat(pollOnly)
     }
     var prefer = pollMap[model] || "openai-fast"
     var prefBlock = blockMap[model] || blockMap.auto
