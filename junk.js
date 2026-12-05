@@ -23,13 +23,22 @@ let st = {
   wish: new Set(JSON.parse(localStorage.getItem("repshit-wish") || "[]")),
   sheetItem: null,
   showWish: false,
-  pageSize: 36,
+  pageSize: Number(localStorage.getItem("repshit-chunk") || 36) || 36,
   money: localStorage.getItem("repshit-money") || "USD",
   agent: localStorage.getItem("repshit-agent") || "kakobuy",
   spot: null,
   theme: localStorage.getItem("repshit-theme") || "dark",
   aiModel: localStorage.getItem("repshit-ai") || "auto",
+  hue: localStorage.getItem("repshit-hue") || "#2563eb",
+  fatCards: localStorage.getItem("repshit-fat") == "1",
+  hideStrip: localStorage.getItem("repshit-nostrip") == "1",
+  bigType: localStorage.getItem("repshit-bigtype") == "1",
+  sameTab: localStorage.getItem("repshit-sametab") == "1",
+  hideSearchAi: localStorage.getItem("repshit-nosearchai") == "1",
+  softMotion: localStorage.getItem("repshit-soft") == "1",
 }
+
+let huePicks = ["#2563eb", "#7c3aed", "#db2777", "#dc2626", "#ea580c", "#ca8a04", "#16a34a", "#0891b2", "#0f766e", "#e11d48", "#4f46e5", "#ffffff"]
 
 function pruneAiChats() {
   let kept = []
@@ -332,8 +341,24 @@ function dumpWish() {
   localStorage.setItem("repshit-wish", JSON.stringify([...st.wish]))
 }
 
+function slapHue(hex) {
+  let h = String(hex || "#2563eb")
+  if (!/^#[0-9a-fA-F]{6}$/.test(h)) h = "#2563eb"
+  document.documentElement.style.setProperty("--accent", h)
+  document.documentElement.style.setProperty("--accent2", h)
+  try {
+    let r = parseInt(h.slice(1, 3), 16), g = parseInt(h.slice(3, 5), 16), b = parseInt(h.slice(5, 7), 16)
+    let r2 = Math.min(255, r + 40), g2 = Math.min(255, g + 40), b2 = Math.min(255, b + 40)
+    document.documentElement.style.setProperty("--accent2", "#" + ((1 << 24) + (r2 << 16) + (g2 << 8) + b2).toString(16).slice(1))
+  } catch (e) {}
+}
+
 function applyTheme() {
   document.documentElement.setAttribute("data-theme", st.theme)
+  document.documentElement.setAttribute("data-fat", st.fatCards ? "1" : "0")
+  document.documentElement.setAttribute("data-bigtype", st.bigType ? "1" : "0")
+  document.documentElement.setAttribute("data-soft", st.softMotion ? "1" : "0")
+  slapHue(st.hue)
   let meta = document.querySelector('meta[name="theme-color"]')
   if (meta) meta.setAttribute("content", st.theme == "light" ? "#f3f3f1" : "#000000")
 }
@@ -414,6 +439,7 @@ function tinySvg(which) {
     brands: '<path d="M20.6 11.6 12.4 3.4A2 2 0 0 0 11 2.8H5a2 2 0 0 0-2 2v6c0 .5.2 1 .6 1.4l8.2 8.2a2 2 0 0 0 2.8 0l6-6a2 2 0 0 0 0-2.8ZM7.5 8A1.5 1.5 0 1 1 7.5 5 1.5 1.5 0 0 1 7.5 8Z" fill="currentColor"/>',
     finds: '<path d="M7 7V5.5A3.5 3.5 0 0 1 10.5 2h3A3.5 3.5 0 0 1 17 5.5V7h3l-1.2 13.2A2 2 0 0 1 16.8 22H7.2a2 2 0 0 1-2-1.8L4 7h3Zm2 0h6V5.5A1.5 1.5 0 0 0 13.5 4h-3A1.5 1.5 0 0 0 9 5.5V7Z" fill="currentColor"/>',
     tools: '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L4 17l3 3 5.3-5.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.5-2.5 2.5-2.5Z" fill="currentColor"/>',
+    gear: '<path d="M19.1 12.9a7.5 7.5 0 0 0 .1-.9 7.5 7.5 0 0 0-.1-.9l2-1.6a.5.5 0 0 0 .1-.6l-1.9-3.3a.5.5 0 0 0-.6-.2l-2.4 1a7 7 0 0 0-1.6-.9l-.4-2.5a.5.5 0 0 0-.5-.4h-3.8a.5.5 0 0 0-.5.4l-.4 2.5a7 7 0 0 0-1.6.9l-2.4-1a.5.5 0 0 0-.6.2L2.7 8.9a.5.5 0 0 0 .1.6l2 1.6a7.5 7.5 0 0 0-.1.9 7.5 7.5 0 0 0 .1.9l-2 1.6a.5.5 0 0 0-.1.6l1.9 3.3a.5.5 0 0 0 .6.2l2.4-1c.5.4 1 .7 1.6.9l.4 2.5a.5.5 0 0 0 .5.4h3.8a.5.5 0 0 0 .5-.4l.4-2.5c.6-.2 1.1-.5 1.6-.9l2.4 1a.5.5 0 0 0 .6-.2l1.9-3.3a.5.5 0 0 0-.1-.6l-2-1.6ZM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7Z" fill="currentColor"/>',
     ai: '<path d="M12 3l1.8 4.8L19 9.5l-4.2 2.7L16 17l-4-2.6L8 17l1.2-4.8L5 9.5l5.2-1.7L12 3Z" fill="currentColor"/>',
     search: '<path d="M10.5 3a7.5 7.5 0 1 1 0 15 7.5 7.5 0 0 1 0-15Zm0 2a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11Zm7.2 11.1 2.8 2.8-1.4 1.4-2.8-2.8 1.4-1.4Z" fill="currentColor"/>',
     back: '<path d="M14 5 7 12l7 7 1.4-1.4L9.8 12l5.6-5.6L14 5Z" fill="currentColor"/>',
@@ -533,7 +559,7 @@ function homeBits() {
   if (st.spot) return spotInside()
   let fresh = mixedBag.slice(0, 18)
   let dealRow = dealsBag.slice(0, 16)
-  let h = spotRow() + logoRow() + creatorRow()
+  let h = spotRow() + (st.hideStrip ? "" : logoRow()) + creatorRow()
   h += '<section class="section"><div class="section-head"><h2>Deals</h2><button class="linkish" data-tab="finds">Shop</button></div><div class="product-row">'
   for (let i = 0; i < dealRow.length; i++) h += cardBit(dealRow[i])
   h += "</div></section>"
@@ -557,7 +583,7 @@ function brandsBits() {
     if (list.length > shown.length) h += '<button class="load-more" data-more>Show more (' + (list.length - shown.length) + " left)</button>"
     return h
   }
-  let h = logoRow()
+  let h = (st.hideStrip ? "" : logoRow())
   h += '<div class="section-head"><h2>Brands</h2><span class="linkish">' + tags.length + '</span></div><div class="brand-grid">'
   for (let i = 0; i < tags.length; i++) {
     let b = tags[i]
@@ -580,7 +606,7 @@ function findsBits() {
   return h
 }
 
-function toolsBits() {
+function knobsBits() {
   let tools = [
     { name: "QC Finder", href: "https://rep.tools/qc-finder" },
     { name: "Tracker", href: "https://rep.tools/tools/track" },
@@ -588,11 +614,55 @@ function toolsBits() {
     { name: "Size", href: "https://rep.tools/tools/size" },
     { name: "Batch finder", href: "https://rep.tools/tools" },
   ]
-  let h = '<div class="section-head"><h2>Tools</h2></div><div class="yt-list">'
-  for (let i = 0; i < tools.length; i++) {
-    h += '<a class="yt-row" href="' + freakAttr(tools[i].href) + '" target="_blank" rel="noopener"><span>' + tools[i].name + "</span><em>Open →</em></a>"
+  let mods = (window.repBrain && window.repBrain.mods) || [{ id: "auto", label: "auto" }]
+  let h = '<div class="knob-page">'
+  h += '<div class="knob-block"><div class="knob-head">look</div>'
+  h += '<div class="knob-row"><span>mode</span><div class="knob-seg"><button type="button" class="' + (st.theme == "dark" ? "on" : "") + '" data-knob-theme="dark">dark</button><button type="button" class="' + (st.theme == "light" ? "on" : "") + '" data-knob-theme="light">light</button></div></div>'
+  h += '<div class="knob-row tall"><span>main color</span><div class="hue-grid">'
+  for (let i = 0; i < huePicks.length; i++) {
+    let c = huePicks[i]
+    h += '<button type="button" class="hue-dot ' + (st.hue.toLowerCase() == c.toLowerCase() ? "on" : "") + '" data-knob-hue="' + c + '" style="background:' + c + '"></button>'
   }
-  return h + "</div>"
+  h += '</div></div>'
+  h += '<div class="knob-row"><span>custom</span><input class="hue-input" type="color" value="' + freakAttr(st.hue) + '" data-knob-hue-pick/></div>'
+  h += '<div class="knob-row"><span>fat cards</span><button type="button" class="knob-sw ' + (st.fatCards ? "on" : "") + '" data-knob-flip="fatCards">' + (st.fatCards ? "on" : "off") + "</button></div>"
+  h += '<div class="knob-row"><span>bigger text</span><button type="button" class="knob-sw ' + (st.bigType ? "on" : "") + '" data-knob-flip="bigType">' + (st.bigType ? "on" : "off") + "</button></div>"
+  h += '<div class="knob-row"><span>hide logo strip</span><button type="button" class="knob-sw ' + (st.hideStrip ? "on" : "") + '" data-knob-flip="hideStrip">' + (st.hideStrip ? "on" : "off") + "</button></div>"
+  h += '<div class="knob-row"><span>soft motion</span><button type="button" class="knob-sw ' + (st.softMotion ? "on" : "") + '" data-knob-flip="softMotion">' + (st.softMotion ? "on" : "off") + "</button></div>"
+  h += "</div>"
+
+  h += '<div class="knob-block"><div class="knob-head">shopping</div>'
+  h += '<div class="knob-row"><span>money</span><select data-knob-money class="knob-sel">'
+  let monies = ["USD", "EUR", "GBP", "CAD", "AUD", "CNY"]
+  for (let i = 0; i < monies.length; i++) h += '<option value="' + monies[i] + '"' + (st.money == monies[i] ? " selected" : "") + ">" + monies[i] + "</option>"
+  h += "</select></div>"
+  h += '<div class="knob-row"><span>agent</span><select data-knob-agent class="knob-sel">'
+  for (let i = 0; i < agentGuys.length; i++) h += '<option value="' + freakAttr(agentGuys[i].id) + '"' + (st.agent == agentGuys[i].id ? " selected" : "") + ">" + freakAttr(agentGuys[i].name) + "</option>"
+  h += "</select></div>"
+  h += '<div class="knob-row"><span>open buys</span><div class="knob-seg"><button type="button" class="' + (!st.sameTab ? "on" : "") + '" data-knob-sametab="0">new tab</button><button type="button" class="' + (st.sameTab ? "on" : "") + '" data-knob-sametab="1">same tab</button></div></div>'
+  h += '<div class="knob-row"><span>grid chunk</span><select data-knob-chunk class="knob-sel"><option value="24"' + (st.pageSize == 24 ? " selected" : "") + ">24</option><option value="36"' + (st.pageSize == 36 ? " selected" : "") + ">36</option><option value="48"' + (st.pageSize == 48 ? " selected" : "") + ">48</option><option value="72"' + (st.pageSize == 72 ? " selected" : "") + ">72</option></select></div>"
+  h += "</div>"
+
+  h += '<div class="knob-block"><div class="knob-head">ai</div>'
+  h += '<div class="knob-row"><span>default model</span><select data-knob-aimod class="knob-sel">'
+  for (let i = 0; i < mods.length; i++) h += '<option value="' + freakAttr(mods[i].id) + '"' + (st.aiModel == mods[i].id ? " selected" : "") + ">" + freakAttr(mods[i].label || mods[i].id) + "</option>"
+  h += "</select></div>"
+  h += '<div class="knob-row"><span>hide search on ai</span><button type="button" class="knob-sw ' + (st.hideSearchAi ? "on" : "") + '" data-knob-flip="hideSearchAi">' + (st.hideSearchAi ? "on" : "off") + "</button></div>"
+  h += '<div class="knob-row"><span>wipe chats</span><button type="button" class="knob-danger" data-knob-wipe-ai>clear</button></div>'
+  h += "</div>"
+
+  h += '<div class="knob-block"><div class="knob-head">data</div>'
+  h += '<div class="knob-row"><span>wishlist</span><button type="button" class="knob-danger" data-knob-wipe-wish>clear ' + st.wish.size + "</button></div>"
+  h += '<div class="knob-row"><span>bag size</span><em class="knob-meta">' + stuff.length + " finds</em></div>"
+  h += '<div class="knob-row"><span>reset knobs</span><button type="button" class="knob-danger" data-knob-yeet>reset</button></div>'
+  h += "</div>"
+
+  h += '<div class="knob-block"><div class="knob-head">tools</div><div class="yt-list">'
+  for (let i = 0; i < tools.length; i++) {
+    h += '<a class="yt-row" href="' + freakAttr(tools[i].href) + '" ' + (st.sameTab ? "" : 'target="_blank" rel="noopener"') + '><span>' + tools[i].name + "</span><em>Open →</em></a>"
+  }
+  h += "</div></div></div>"
+  return h
 }
 
 function huntFinds(q, lim) {
@@ -750,7 +820,7 @@ function sheetBits() {
   let wished = st.wish.has(it.id)
   let copy = copyBits(it)
   let h = '<div class="sheet open" id="sheet"><div class="sheet-bg" data-close-sheet></div><div class="sheet-panel"><div class="sheet-handle"></div><div class="sheet-head"><div><p>' + freakAttr(brandTxt(it.brand)) + " - " + freakAttr(it.cat) + "</p><h2>" + freakAttr(it.name) + '</h2></div><button class="icon-btn" data-close-sheet>✕</button></div><div class="detail-swatch"><span class="heart ' + (wished ? "on" : "") + '" data-wish="' + freakAttr(it.id) + '">' + (wished ? "♥" : "♡") + '</span>' + imgTag(picFast(it.img)) + '</div><div class="price-lg">' + cash(it.price) + '</div><p class="item-blurb">' + freakAttr(blurbOf(it)) + "</p>"
-  if (buy) h += '<a class="buy-big" href="' + freakAttr(buy) + '" target="_blank" rel="noopener">Purchase via ' + freakAttr(agentName()) + "</a>"
+  if (buy) h += '<a class="buy-big" href="' + freakAttr(buy) + '" ' + (st.sameTab ? "" : 'target="_blank" rel="noopener"') + ">Purchase via " + freakAttr(agentName()) + "</a>"
   else h += '<div class="empty" style="padding:10px 0">no buy link</div>'
   h += '<button class="copy-big" data-copy-item type="button">Copy item ' + (copy.kind == "code" ? "code" : "link") + "</button>"
   h += likeRow(it)
@@ -760,8 +830,9 @@ function sheetBits() {
 function paint() {
   applyTheme()
   let root = document.getElementById("box")
-  let body = st.tab == "home" ? homeBits() : st.tab == "brands" ? brandsBits() : st.tab == "finds" ? findsBits() : st.tab == "ai" ? aiBits() : toolsBits()
-  root.innerHTML = '<div class="app-shell"><div class="topbar"><div class="brand-mark">rep <span>shit</span></div><div class="top-actions">' + moneyPick() + agentPick() + '<button class="icon-btn" data-theme-toggle title="theme">' + tinySvg(st.theme == "dark" ? "sun" : "moon") + '</button><button class="icon-btn ' + (st.showWish ? "on" : "") + '" data-wish-toggle>♥</button></div></div><div class="search-wrap"><div class="search-box">' + tinySvg("search") + '<input id="q" value="' + freakAttr(st.q) + '" placeholder="search here"/></div></div><main class="view" id="view">' + body + '</main><nav class="tabbar"><button class="tab ' + (st.tab == "home" ? "on" : "") + '" data-tab="home">' + tinySvg("home") + "<span>Home</span></button><button class=\"tab " + (st.tab == "brands" ? "on" : "") + '" data-tab="brands">' + tinySvg("brands") + "<span>Brands</span></button><button class=\"tab " + (st.tab == "finds" ? "on" : "") + '" data-tab="finds">' + tinySvg("finds") + "<span>Finds</span></button><button class=\"tab " + (st.tab == "ai" ? "on" : "") + '" data-tab="ai">' + tinySvg("ai") + "<span>AI</span></button><button class=\"tab " + (st.tab == "tools" ? "on" : "") + '" data-tab="tools">' + tinySvg("tools") + "<span>Tools</span></button></nav></div>" + sheetBits() + '<div class="toast" id="toast"></div>'
+  let body = st.tab == "home" ? homeBits() : st.tab == "brands" ? brandsBits() : st.tab == "finds" ? findsBits() : st.tab == "ai" ? aiBits() : knobsBits()
+  let hideQ = st.tab == "settings" || (st.tab == "ai" && st.hideSearchAi)
+  root.innerHTML = '<div class="app-shell"><div class="topbar"><div class="brand-mark">rep <span>shit</span></div><div class="top-actions">' + moneyPick() + agentPick() + '<button class="icon-btn" data-theme-toggle title="theme">' + tinySvg(st.theme == "dark" ? "sun" : "moon") + '</button><button class="icon-btn ' + (st.showWish ? "on" : "") + '" data-wish-toggle>♥</button></div></div>' + (hideQ ? "" : '<div class="search-wrap"><div class="search-box">' + tinySvg("search") + '<input id="q" value="' + freakAttr(st.q) + '" placeholder="search here"/></div></div>') + '<main class="view" id="view">' + body + '</main><nav class="tabbar"><button class="tab ' + (st.tab == "home" ? "on" : "") + '" data-tab="home">' + tinySvg("home") + "<span>Home</span></button><button class=\"tab " + (st.tab == "brands" ? "on" : "") + '" data-tab="brands">' + tinySvg("brands") + "<span>Brands</span></button><button class=\"tab " + (st.tab == "finds" ? "on" : "") + '" data-tab="finds">' + tinySvg("finds") + "<span>Finds</span></button><button class=\"tab " + (st.tab == "ai" ? "on" : "") + '" data-tab="ai">' + tinySvg("ai") + "<span>AI</span></button><button class=\"tab " + (st.tab == "settings" ? "on" : "") + '" data-tab="settings">' + tinySvg("gear") + "<span>Settings</span></button></nav></div>" + sheetBits() + '<div class="toast" id="toast"></div>'
   hookUp()
 }
 
@@ -792,7 +863,7 @@ function junkAiTxt(t) {
 function siteHelpBits() {
   return [
     "app map: Home = winter/popular spots, logo marquee, creators, deals, glow category rails, fresh grid.",
-    "Brands tab = all brands + logo strip. Finds tab = search/filter/wishlist. Tools = QC/tracker/convert/size.",
+    "Brands tab = all brands + logo strip. Finds tab = search/filter/wishlist. Settings = look/color/agent/ai/tools.",
     "AI tab = this chat. top bar has currency, agent picker, theme, wishlist heart.",
     "item sheet = blurb, purchase via selected agent, copy item code/link, you might like.",
     "bag size ~" + stuff.length + " finds across " + tags.length + " brands.",
@@ -884,6 +955,127 @@ function hookUp() {
     el.onclick = function () {
       st.theme = st.theme == "dark" ? "light" : "dark"
       localStorage.setItem("repshit-theme", st.theme)
+      paint()
+    }
+  })
+
+  document.querySelectorAll("[data-knob-theme]").forEach(function (el) {
+    el.onclick = function () {
+      st.theme = el.getAttribute("data-knob-theme") || "dark"
+      localStorage.setItem("repshit-theme", st.theme)
+      paint()
+    }
+  })
+
+  document.querySelectorAll("[data-knob-hue]").forEach(function (el) {
+    el.onclick = function () {
+      st.hue = el.getAttribute("data-knob-hue") || "#2563eb"
+      localStorage.setItem("repshit-hue", st.hue)
+      paint()
+    }
+  })
+
+  let huePick = document.querySelector("[data-knob-hue-pick]")
+  if (huePick) huePick.oninput = function () {
+    st.hue = huePick.value
+    localStorage.setItem("repshit-hue", st.hue)
+    slapHue(st.hue)
+  }
+  if (huePick) huePick.onchange = function () {
+    st.hue = huePick.value
+    localStorage.setItem("repshit-hue", st.hue)
+    paint()
+  }
+
+  let flipMap = { fatCards: "repshit-fat", hideStrip: "repshit-nostrip", bigType: "repshit-bigtype", hideSearchAi: "repshit-nosearchai", softMotion: "repshit-soft" }
+  document.querySelectorAll("[data-knob-flip]").forEach(function (el) {
+    el.onclick = function () {
+      let k = el.getAttribute("data-knob-flip")
+      if (!k || !(k in flipMap)) return
+      st[k] = !st[k]
+      localStorage.setItem(flipMap[k], st[k] ? "1" : "0")
+      paint()
+    }
+  })
+
+  document.querySelectorAll("[data-knob-sametab]").forEach(function (el) {
+    el.onclick = function () {
+      st.sameTab = el.getAttribute("data-knob-sametab") == "1"
+      localStorage.setItem("repshit-sametab", st.sameTab ? "1" : "0")
+      paint()
+    }
+  })
+
+  let knobMoney = document.querySelector("[data-knob-money]")
+  if (knobMoney) knobMoney.onchange = function () {
+    st.money = knobMoney.value
+    localStorage.setItem("repshit-money", st.money)
+    paint()
+  }
+
+  let knobAgent = document.querySelector("[data-knob-agent]")
+  if (knobAgent) knobAgent.onchange = function () {
+    st.agent = knobAgent.value
+    localStorage.setItem("repshit-agent", st.agent)
+    paint()
+  }
+
+  let knobAi = document.querySelector("[data-knob-aimod]")
+  if (knobAi) knobAi.onchange = function () {
+    st.aiModel = knobAi.value
+    localStorage.setItem("repshit-ai", st.aiModel)
+    paint()
+  }
+
+  let knobChunk = document.querySelector("[data-knob-chunk]")
+  if (knobChunk) knobChunk.onchange = function () {
+    st.pageSize = Number(knobChunk.value) || 36
+    localStorage.setItem("repshit-chunk", String(st.pageSize))
+    paint()
+  }
+
+  document.querySelectorAll("[data-knob-wipe-wish]").forEach(function (el) {
+    el.onclick = function () {
+      st.wish = new Set()
+      dumpWish()
+      popMsg("wishlist cleared")
+      paint()
+    }
+  })
+
+  document.querySelectorAll("[data-knob-wipe-ai]").forEach(function (el) {
+    el.onclick = function () {
+      aiChats = []
+      aiChatId = ""
+      pruneAiChats()
+      if (!aiChats.length) newAiChat()
+      dumpAiChats()
+      popMsg("chats wiped")
+      paint()
+    }
+  })
+
+  document.querySelectorAll("[data-knob-yeet]").forEach(function (el) {
+    el.onclick = function () {
+      st.hue = "#2563eb"
+      st.fatCards = false
+      st.hideStrip = false
+      st.bigType = false
+      st.sameTab = false
+      st.hideSearchAi = false
+      st.softMotion = false
+      st.pageSize = 36
+      st.theme = "dark"
+      localStorage.setItem("repshit-hue", st.hue)
+      localStorage.setItem("repshit-fat", "0")
+      localStorage.setItem("repshit-nostrip", "0")
+      localStorage.setItem("repshit-bigtype", "0")
+      localStorage.setItem("repshit-sametab", "0")
+      localStorage.setItem("repshit-nosearchai", "0")
+      localStorage.setItem("repshit-soft", "0")
+      localStorage.setItem("repshit-chunk", "36")
+      localStorage.setItem("repshit-theme", "dark")
+      popMsg("knobs reset")
       paint()
     }
   })
