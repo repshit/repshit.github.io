@@ -559,8 +559,8 @@ function homeBits() {
   if (st.spot) return spotInside()
   let fresh = mixedBag.slice(0, 18)
   let dealRow = dealsBag.slice(0, 16)
-  let h = spotRow() + (st.hideStrip ? "" : logoRow()) + creatorRow()
-  h += '<section class="section"><div class="section-head"><h2>Deals</h2><button class="linkish" data-tab="finds">Shop</button></div><div class="product-row">'
+  let h = spotRow() + (st.hideStrip ? "" : logoRow())
+  h += '<section class="section"><div class="section-head"><h2>Deals</h2></div><div class="product-row">'
   for (let i = 0; i < dealRow.length; i++) h += cardBit(dealRow[i])
   h += "</div></section>"
   h += railBits()
@@ -892,7 +892,7 @@ function junkAiTxt(t) {
 
 function siteHelpBits() {
   return [
-    "app map: Home = winter/popular spots, logo marquee, creators, deals, glow category rails, fresh grid.",
+    "app map: Home = winter/popular spots, logo marquee, deals, glow category rails, fresh grid.",
     "Brands tab = all brands + logo strip. Finds tab = search/filter/wishlist. Settings = look/color/agent/ai knobs.",
     "AI tab = this chat. top bar has currency, agent picker, theme, wishlist heart.",
     "item sheet = blurb, purchase via selected agent, copy item code/link, you might like.",
