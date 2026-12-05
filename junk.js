@@ -414,7 +414,7 @@ function railBits() {
     let pool = []
     for (let j = 0; j < mixedBag.length && pool.length < 10; j++) if (mixedBag[j].cat == r.id) pool.push(mixedBag[j])
     if (!pool.length) continue
-    h += '<section class="section"><div class="cat-rail"><button class="rail-pic" data-cat="' + freakAttr(r.id) + '" type="button"><img src="' + freakAttr(r.pic) + '" alt="' + freakAttr(r.title) + '" loading="lazy" decoding="async"/></button><div class="rail-cards">'
+    h += '<section class="section"><div class="cat-rail"><button class="rail-pic" data-cat="' + freakAttr(r.id) + '" type="button" aria-label="' + freakAttr(r.title) + '"><img src="' + freakAttr(r.pic) + '" alt="' + freakAttr(r.title) + '" loading="lazy" decoding="async"/></button><div class="rail-cards">'
     for (let k = 0; k < pool.length; k++) h += cardBit(pool[k])
     h += "</div></div></section>"
   }
