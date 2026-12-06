@@ -753,8 +753,40 @@ function knobsBits() {
   h += '<div class="knob-row"><span>wishlist</span><button type="button" class="knob-danger" data-knob-wipe-wish>clear ' + st.wish.size + "</button></div>"
   h += '<div class="knob-row"><span>bag size</span><em class="knob-meta">' + stuff.length + " finds</em></div>"
   h += '<div class="knob-row"><span>reset knobs</span><button type="button" class="knob-danger" data-knob-yeet>reset</button></div>'
-  h += "</div></div>"
+  h += "</div>"
+
+  h += contactBits()
+  h += "</div>"
   return h
+}
+
+function socialSvg(which) {
+  let paths = {
+    snapchat: '<path d="M12 3.2c-3.4 0-5.6 2.5-5.6 5.8 0 2.2.7 4.1 1.2 5.2-.4.2-1 .4-1.5.3-.3 0-.5.3-.3.6.5.7 1.7 1 2.5 1.1-.2.5-.6 1.2-1.2 1.7-.2.2-.1.5.2.5 1.2-.1 2.1-.7 2.8-1.3.6.1 1.3.2 2 .2s1.3 0 2-.2c.6.6 1.5 1.2 2.8 1.3.3 0 .4-.3.2-.5-.6-.5-1-.1.2-1.2 1.7-.1 2-.4 2.5-1.1.2-.3 0-.6-.3-.6-.5.1-1.1-.1-1.5-.3.5-1.1 1.2-3 1.2-5.2 0-3.3-2.2-5.8-5.6-5.8z" fill="currentColor"/>',
+    instagram: '<path d="M12 7.2A4.8 4.8 0 1 0 12 16.8 4.8 4.8 0 0 0 12 7.2Zm0 7.9A3.1 3.1 0 1 1 12 8.9a3.1 3.1 0 0 1 0 6.2Zm5.1-8.9a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2ZM12 3.5c-2.3 0-2.6 0-3.5.1-2.3.1-3.5 1.4-3.6 3.6-.1.9-.1 1.2-.1 3.5s0 2.6.1 3.5c.1 2.2 1.3 3.5 3.6 3.6.9.1 1.2.1 3.5.1s2.6 0 3.5-.1c2.3-.1 3.5-1.4 3.6-3.6.1-.9.1-1.2.1-3.5s0-2.6-.1-3.5c-.1-2.2-1.3-3.5-3.6-3.6-.9-.1-1.2-.1-3.5-.1Zm0 1.5c2.2 0 2.5 0 3.4.1 1.7.1 2.5.9 2.6 2.6.1.9.1 1.1.1 3.3s0 2.4-.1 3.3c-.1 1.7-.9 2.5-2.6 2.6-.9.1-1.1.1-3.4.1s-2.5 0-3.4-.1c-1.7-.1-2.5-.9-2.6-2.6-.1-.9-.1-1.1-.1-3.3s0-2.4.1-3.3c.1-1.7.9-2.5 2.6-2.6.9-.1 1.2-.1 3.4-.1Z" fill="currentColor"/>',
+    tiktok: '<path d="M16.6 4.2c.7 1.2 1.8 2.1 3.1 2.5v2.5c-1.1 0-2.2-.3-3.1-.9v5.5c0 3.1-2.5 5.6-5.6 5.6S5.4 16.9 5.4 13.8s2.5-5.6 5.6-5.6c.3 0 .6 0 .9.1v2.6a3 3 0 0 0-.9-.1 3 3 0 1 0 3 3V4.2h2.6Z" fill="currentColor"/>',
+    discord: '<path d="M18.9 6.3A16 16 0 0 0 14.9 5l-.2.4a14 14 0 0 1 3.3 1.3 11 11 0 0 0-9.8 0A14 14 0 0 1 11.5 5l-.2-.4A16 16 0 0 0 7.3 6.3C4.3 10.7 3.6 14.9 4 19a16.5 16.5 0 0 0 5 2.5l.6-.9a10.7 10.7 0 0 1-1.7-.8l.4-.3a12 12 0 0 0 10.2 0l.4.3c-.5.3-1.1.6-1.7.8l.6.9A16.5 16.5 0 0 0 22.2 19c.4-4.1-.3-8.3-3.3-12.7ZM9.7 15.7c-.9 0-1.7-.8-1.7-1.8s.7-1.8 1.7-1.8 1.7.8 1.7 1.8-.8 1.8-1.7 1.8Zm6.8 0c-.9 0-1.7-.8-1.7-1.8s.7-1.8 1.7-1.8 1.7.8 1.7 1.8-.8 1.8-1.7 1.8Z" fill="currentColor"/>',
+    telegram: '<path d="M9.8 14.6 9.4 19c.5 0 .8-.2 1.1-.5l2.6-2.5 5.4 4c1 .5 1.7.3 2-.9l3.6-16.9c.3-1.4-.5-2-1.5-1.6L2.3 9.4C.9 9.9.9 10.7 2 11l4.7 1.5L17.6 6c.6-.4 1.1-.2.7.2L9.8 14.6Z" fill="currentColor"/>',
+  }
+  return '<svg viewBox="0 0 24 24" class="soc-ico">' + (paths[which] || "") + "</svg>"
+}
+
+function contactBits() {
+  let rows = [
+    { id: "snapchat", user: "soakingpanties", href: "https://www.snapchat.com/add/soakingpanties" },
+    { id: "instagram", user: "joshua_fmll", href: "https://instagram.com/joshua_fmll" },
+    { id: "tiktok", user: "soakingpanties", href: "https://www.tiktok.com/@soakingpanties" },
+    { id: "discord", user: "koping", href: "", copy: "koping" },
+    { id: "telegram", user: "wekilledtheunicorns", href: "https://t.me/wekilledtheunicorns" },
+  ]
+  let h = '<div class="knob-block"><div class="knob-head">contact</div>'
+  h += '<div class="contact-blurb">js contact me for any issues</div><div class="soc-list">'
+  for (let i = 0; i < rows.length; i++) {
+    let r = rows[i]
+    if (r.href) h += '<a class="soc-row" href="' + freakAttr(r.href) + '" target="_blank" rel="noopener">' + socialSvg(r.id) + "<span>" + freakAttr(r.user) + "</span></a>"
+    else h += '<button class="soc-row" type="button" data-copy-social="' + freakAttr(r.copy || r.user) + '">' + socialSvg(r.id) + "<span>" + freakAttr(r.user) + "</span></button>"
+  }
+  return h + "</div></div>"
 }
 
 function haulFinds(q, lim) {
@@ -1410,6 +1442,15 @@ function hookUp() {
       hideInstall = true
       localStorage.setItem("repshit-noinstall", "1")
       paint()
+    }
+  })
+
+  document.querySelectorAll("[data-copy-social]").forEach(function (el) {
+    el.onclick = function () {
+      let t = el.getAttribute("data-copy-social") || ""
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(t).then(function () { popMsg("copied " + t) }).catch(function () { popMsg(t) })
+      } else popMsg(t)
     }
   })
 

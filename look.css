@@ -184,6 +184,12 @@ svg{width:18px;height:18px;flex:0 0 auto;display:block}
 
 .knob-page{padding:2px 0 18px}
 .knob-block{margin-bottom:16px;border:1px solid var(--line);border-radius:16px;background:var(--bg2);overflow:hidden}
+.contact-blurb{padding:12px 14px 6px;font-size:13px;color:var(--soft);line-height:1.35}
+.soc-list{display:flex;flex-direction:column;padding:4px 8px 10px;gap:4px}
+.soc-row{display:flex;align-items:center;gap:12px;width:100%;padding:10px 8px;border-radius:12px;text-align:left;color:var(--text);background:transparent;border:0}
+.soc-row:hover,.soc-row:active{background:rgba(37,99,235,.12)}
+.soc-ico{width:22px;height:22px;color:var(--accent);flex:0 0 auto}
+.soc-row span{font-size:14px;font-weight:600}
 .knob-head{padding:12px 14px 8px;font-size:12px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--mute)}
 .knob-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-top:1px solid var(--line)}
 .knob-row.tall{align-items:flex-start;flex-direction:column}
