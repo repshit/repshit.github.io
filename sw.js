@@ -1,5 +1,5 @@
-const CACHE = "repshit-v1"
-const PRE = ["./", "index.html", "look.css", "junk.js", "brain.js", "icon.png", "manifest.webmanifest"]
+const CACHE = "repshit-v3"
+const PRE = ["./index.html", "./icon.png", "./manifest.webmanifest"]
 
 self.addEventListener("install", function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(PRE).catch(function () {}) }).then(function () { return self.skipWaiting() }))
@@ -18,9 +18,11 @@ self.addEventListener("fetch", function (e) {
   if (req.method != "GET") return
   let url = new URL(req.url)
   if (url.origin != self.location.origin) return
-  if (/bag\.json|creators\.json/i.test(url.pathname)) {
+  let path = url.pathname
+  let bust = /\.(?:html|js|css|webmanifest)$/i.test(path) || /\/$/.test(path) || /index\.html$/i.test(path)
+  if (bust || /bag\.json|creators\.json/i.test(path)) {
     e.respondWith(
-      fetch(req).then(function (res) {
+      fetch(req, { cache: "no-store" }).then(function (res) {
         let copy = res.clone()
         caches.open(CACHE).then(function (c) { c.put(req, copy) })
         return res

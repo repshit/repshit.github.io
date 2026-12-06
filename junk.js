@@ -759,7 +759,7 @@ function knobsBits() {
 }
 
 function helpBits() {
-  return '<div class="knob-page help-page"><div class="section-head"><h2>Help</h2></div>' + contactBits() + "</div>"
+  return '<div class="knob-page help-page">' + contactBits() + "</div>"
 }
 
 function socialSvg(which) {
@@ -778,7 +778,7 @@ function contactBits() {
     { id: "snapchat", user: "soakingpanties", href: "https://www.snapchat.com/add/soakingpanties" },
     { id: "instagram", user: "joshua_fmll", href: "https://instagram.com/joshua_fmll" },
     { id: "tiktok", user: "soakingpanties", href: "https://www.tiktok.com/@soakingpanties" },
-    { id: "discord", user: "koping", href: "", copy: "koping" },
+    { id: "discord", user: "koping", href: "https://discord.com/users/1339035704369479722" },
     { id: "telegram", user: "wekilledtheunicorns", href: "https://t.me/wekilledtheunicorns" },
   ]
   let h = '<div class="knob-block"><div class="knob-head">contact</div>'
@@ -1679,9 +1679,33 @@ window.addEventListener("appinstalled", function () {
 
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", function () {
-    navigator.serviceWorker.register("sw.js").catch(function () {})
+    navigator.serviceWorker.getRegistrations().then(function (regs) {
+      for (let i = 0; i < regs.length; i++) {
+        try { regs[i].update() } catch (e) {}
+      }
+    }).catch(function () {})
+    navigator.serviceWorker.register("sw.js?v=3").then(function (reg) {
+      try { reg.update() } catch (e2) {}
+    }).catch(function () {})
   })
 }
+
+function lockPortrait() {
+  try {
+    if (screen.orientation && screen.orientation.lock) {
+      screen.orientation.lock("portrait").catch(function () {})
+    }
+  } catch (e) {}
+  try {
+    if (screen.lockOrientation) screen.lockOrientation("portrait")
+    else if (screen.mozLockOrientation) screen.mozLockOrientation("portrait")
+    else if (screen.msLockOrientation) screen.msLockOrientation("portrait")
+  } catch (e2) {}
+}
+
+lockPortrait()
+window.addEventListener("orientationchange", lockPortrait)
+document.addEventListener("visibilitychange", function () { if (!document.hidden) lockPortrait() })
 
 kickoff()
 
