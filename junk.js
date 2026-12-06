@@ -545,6 +545,7 @@ function tinySvg(which) {
     moon: '<path d="M19 13.5A7.5 7.5 0 1 1 10.5 5 6 6 0 0 0 19 13.5Z" fill="currentColor"/>',
     menu: '<path d="M4 7h16v2H4V7Zm0 4h16v2H4v-2Zm0 4h16v2H4v-2Z" fill="currentColor"/>',
     compose: '<path d="M5 20h14v-2H5v2Zm2.1-5.2 8.5-8.5 2.1 2.1-8.5 8.5H7.1v-2.1Zm10.3-8.2 1.1-1.1a1.2 1.2 0 0 0 0-1.7l-.4-.4a1.2 1.2 0 0 0-1.7 0l-1.1 1.1 2.1 2.1Z" fill="currentColor"/>',
+    help: '<path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 15.2a1.2 1.2 0 1 1 0-2.4 1.2 1.2 0 0 1 0 2.4Zm1.3-4.3-.5.3v.8h-1.6v-1.4l1.1-.6c.5-.3.8-.7.8-1.2 0-.7-.5-1.2-1.3-1.2-.8 0-1.3.4-1.5 1.1l-1.5-.5c.4-1.4 1.6-2.3 3.1-2.3 1.8 0 3 1.1 3 2.7 0 1-.5 1.7-1.6 2.3Z" fill="currentColor"/>',
   }
   return '<svg viewBox="0 0 24 24">' + (paths[which] || "") + "</svg>"
 }
@@ -753,11 +754,12 @@ function knobsBits() {
   h += '<div class="knob-row"><span>wishlist</span><button type="button" class="knob-danger" data-knob-wipe-wish>clear ' + st.wish.size + "</button></div>"
   h += '<div class="knob-row"><span>bag size</span><em class="knob-meta">' + stuff.length + " finds</em></div>"
   h += '<div class="knob-row"><span>reset knobs</span><button type="button" class="knob-danger" data-knob-yeet>reset</button></div>'
-  h += "</div>"
-
-  h += contactBits()
-  h += "</div>"
+  h += "</div></div>"
   return h
+}
+
+function helpBits() {
+  return '<div class="knob-page help-page"><div class="section-head"><h2>Help</h2></div>' + contactBits() + "</div>"
 }
 
 function socialSvg(which) {
@@ -787,6 +789,15 @@ function contactBits() {
     else h += '<button class="soc-row" type="button" data-copy-social="' + freakAttr(r.copy || r.user) + '">' + socialSvg(r.id) + "<span>" + freakAttr(r.user) + "</span></button>"
   }
   return h + "</div></div>"
+}
+
+function tabBody() {
+  if (st.tab == "home") return homeBits()
+  if (st.tab == "brands") return brandsBits()
+  if (st.tab == "finds") return findsBits()
+  if (st.tab == "ai") return aiBits()
+  if (st.tab == "help") return helpBits()
+  return knobsBits()
 }
 
 function haulFinds(q, lim) {
@@ -1038,9 +1049,9 @@ function installBits() {
 function paint() {
   applyTheme()
   let root = document.getElementById("box")
-  let body = st.tab == "home" ? homeBits() : st.tab == "brands" ? brandsBits() : st.tab == "finds" ? findsBits() : st.tab == "ai" ? aiBits() : knobsBits()
-  let hideQ = st.tab == "settings" || (st.tab == "ai" && st.hideSearchAi)
-  root.innerHTML = '<div class="app-shell">' + installBits() + '<div class="topbar"><div class="brand-mark">rep <span>shit</span></div><div class="top-actions">' + moneyPick() + agentPick() + '<button class="icon-btn" data-theme-toggle title="theme">' + tinySvg(st.theme == "dark" ? "sun" : "moon") + '</button><button class="icon-btn ' + (st.showWish ? "on" : "") + '" data-wish-toggle>♥</button></div></div>' + (hideQ ? "" : '<div class="search-wrap"><div class="search-box">' + tinySvg("search") + '<input id="q" value="' + freakAttr(st.q) + '" placeholder="search here"/></div></div>') + '<main class="view" id="view">' + body + '</main><nav class="tabbar"><button class="tab ' + (st.tab == "home" ? "on" : "") + '" data-tab="home">' + tinySvg("home") + "<span>Home</span></button><button class=\"tab " + (st.tab == "brands" ? "on" : "") + '" data-tab="brands">' + tinySvg("brands") + "<span>Brands</span></button><button class=\"tab " + (st.tab == "finds" ? "on" : "") + '" data-tab="finds">' + tinySvg("finds") + "<span>Finds</span></button><button class=\"tab " + (st.tab == "ai" ? "on" : "") + '" data-tab="ai">' + tinySvg("ai") + "<span>AI</span></button><button class=\"tab " + (st.tab == "settings" ? "on" : "") + '" data-tab="settings">' + tinySvg("gear") + "<span>Settings</span></button></nav></div>" + sheetBits() + '<div class="toast" id="toast"></div>'
+  let body = tabBody()
+  let hideQ = st.tab == "settings" || st.tab == "help" || (st.tab == "ai" && st.hideSearchAi)
+  root.innerHTML = '<div class="app-shell">' + installBits() + '<div class="topbar"><div class="brand-mark">rep <span>shit</span></div><div class="top-actions">' + moneyPick() + agentPick() + '<button class="icon-btn" data-theme-toggle title="theme">' + tinySvg(st.theme == "dark" ? "sun" : "moon") + '</button><button class="icon-btn ' + (st.showWish ? "on" : "") + '" data-wish-toggle>♥</button></div></div>' + (hideQ ? "" : '<div class="search-wrap"><div class="search-box">' + tinySvg("search") + '<input id="q" value="' + freakAttr(st.q) + '" placeholder="search here"/></div></div>') + '<main class="view" id="view">' + body + '</main><nav class="tabbar"><button class="tab ' + (st.tab == "home" ? "on" : "") + '" data-tab="home">' + tinySvg("home") + "<span>Home</span></button><button class=\"tab " + (st.tab == "brands" ? "on" : "") + '" data-tab="brands">' + tinySvg("brands") + "<span>Brands</span></button><button class=\"tab " + (st.tab == "finds" ? "on" : "") + '" data-tab="finds">' + tinySvg("finds") + "<span>Finds</span></button><button class=\"tab " + (st.tab == "ai" ? "on" : "") + '" data-tab="ai">' + tinySvg("ai") + "<span>AI</span></button><button class=\"tab " + (st.tab == "help" ? "on" : "") + '" data-tab="help">' + tinySvg("help") + "<span>Help</span></button><button class=\"tab " + (st.tab == "settings" ? "on" : "") + '" data-tab="settings">' + tinySvg("gear") + "<span>Settings</span></button></nav></div>" + sheetBits() + '<div class="toast" id="toast"></div>'
   hookUp()
 }
 

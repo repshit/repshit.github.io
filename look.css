@@ -175,11 +175,12 @@ svg{width:18px;height:18px;flex:0 0 auto;display:block}
 .empty{text-align:center;padding:36px 16px;color:var(--mute)}
 .load-more{width:100%;margin:8px 0 18px;height:38px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--text);font-weight:600}
 
-.tabbar{position:relative;flex:0 0 auto;width:100%;height:auto;min-height:0;margin:0;padding:9px 2px 4px;background:var(--tabglass);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);gap:0;z-index:50;box-shadow:0 -10px 24px rgba(0,0,0,.35);align-items:end}
-.tab{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:3px;color:var(--mute);font-size:12px;font-weight:600;border-radius:10px;min-height:0;padding:0;overflow:visible}
-.tab svg{width:26px;height:26px}
-.tab span{line-height:1.2;max-width:100%;overflow:visible;white-space:nowrap;letter-spacing:-.02em}
-.tab[data-tab="settings"] span{font-size:13px;letter-spacing:-.04em}
+.tabbar{position:relative;flex:0 0 auto;width:100%;height:auto;min-height:0;margin:0;padding:9px 1px 4px;background:var(--tabglass);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(6,1fr);gap:0;z-index:50;box-shadow:0 -10px 24px rgba(0,0,0,.35);align-items:end}
+.tab{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:3px;color:var(--mute);font-size:11px;font-weight:600;border-radius:10px;min-height:0;padding:0;overflow:visible}
+.tab svg{width:24px;height:24px}
+.tab span{line-height:1.2;max-width:100%;overflow:visible;white-space:nowrap;letter-spacing:-.03em}
+.tab[data-tab="settings"] span,.tab[data-tab="help"] span{font-size:11px;letter-spacing:-.04em}
+.help-page .section-head{margin-bottom:12px}
 .tab.on{color:var(--accent)}
 
 .knob-page{padding:2px 0 18px}
