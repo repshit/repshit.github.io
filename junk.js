@@ -15,6 +15,11 @@ let aiChatId = localStorage.getItem("repshit-ai-chat") || ""
 let moneyRates = { USD: 1, EUR: 0.92, GBP: 0.79, CAD: 1.36, AUD: 1.52, CNY: 7.2 }
 let moneySym = { USD: "$", EUR: "€", GBP: "£", CAD: "C$", AUD: "A$", CNY: "¥" }
 
+let seenLately = []
+try { seenLately = JSON.parse(localStorage.getItem("repshit-seen") || "[]") || [] } catch (e) { seenLately = [] }
+let installEvt = null
+let hideInstall = localStorage.getItem("repshit-noinstall") == "1"
+
 let st = {
   tab: "home",
   q: "",
@@ -36,6 +41,8 @@ let st = {
   sameTab: localStorage.getItem("repshit-sametab") == "1",
   hideSearchAi: localStorage.getItem("repshit-nosearchai") == "1",
   softMotion: localStorage.getItem("repshit-soft") == "1",
+  maxCash: Number(localStorage.getItem("repshit-maxcash") || 0) || 0,
+  sortBy: localStorage.getItem("repshit-sort") || "mix",
 }
 
 let huePicks = ["#2563eb", "#7c3aed", "#db2777", "#dc2626", "#ea580c", "#ca8a04", "#16a34a", "#0891b2", "#0f766e", "#e11d48", "#4f46e5", "#ffffff"]
@@ -166,37 +173,53 @@ let catRails = [
   { id: "Women", title: "WOMEN", pic: "gfx/cats/women.jpg" },
 ]
 
-function kakoWrap(raw) {
-  return "https://item2.kakobuy.com/item/details?url=" + encodeURIComponent(raw)
+let rtTpls = {
+  kakobuy: { weidian: "https://item2.kakobuy.com/item/details?url=https%3A%2F%2Fweidian.com%2Fitem.html%3FitemID%3D${id}", taobao: "https://item2.kakobuy.com/item/details?url=https%3A%2F%2Fitem.taobao.com%2Fitem.htm%3Fid%3D${id}", "1688": "https://item2.kakobuy.com/item/details?url=https%3A%2F%2Fdetail.1688.com%2Foffer%2F${id}.html" },
+  oopbuy: { weidian: "https://oopbuy.com/goods/details?id=${id}&channel=weidian", taobao: "https://oopbuy.com/goods/details?id=${id}&channel=taobao", "1688": "https://oopbuy.com/goods/details?id=${id}&channel=1688" },
+  sugargoo: { weidian: "https://www.sugargoo.com/#/home/productDetail?productLink=https%3A%2F%2Fweidian.com%2Fitem.html%3FitemID%3D${id}", taobao: "https://www.sugargoo.com/#/home/productDetail?productLink=https%3A%2F%2Fitem.taobao.com%2Fitem.htm%3Fid%3D${id}", "1688": "https://www.sugargoo.com/#/home/productDetail?productLink=https%3A%2F%2Fdetail.1688.com%2Foffer%2F${id}.html" },
+  joyagoo: { weidian: "https://joyagoo.com/product/?shop_type=weidian&id=${id}", taobao: "https://joyagoo.com/product/?shop_type=taobao&id=${id}", "1688": "https://joyagoo.com/product/?shop_type=ali_1688&id=${id}" },
+  litbuy: { weidian: "https://litbuy.com/products/details?id=${id}&channel=weidian", taobao: "https://litbuy.com/products/details?id=${id}&channel=taobao", "1688": "https://litbuy.com/products/details?id=${id}&channel=1688" },
+  hipobuy: { weidian: "https://hipobuy.com/product/weidian/${id}", taobao: "https://hipobuy.com/product/1/${id}", "1688": "https://hipobuy.com/product/0/${id}" },
+  mulebuy: { weidian: "https://mulebuy.com/product/?shop_type=weidian&id=${id}", taobao: "https://mulebuy.com/product/?shop_type=taobao&id=${id}", "1688": "https://mulebuy.com/product/?shop_type=ali_1688&id=${id}" },
+  gtbuy: { weidian: "https://www.gtbuy.com/product/weidian/${id}", taobao: "https://www.gtbuy.com/product/1/${id}", "1688": "https://www.gtbuy.com/product/0/${id}" },
+  lovegobuy: { weidian: "https://www.lovegobuy.com/product?id=${id}&shop_type=weidian", taobao: "https://www.lovegobuy.com/product?id=${id}&shop_type=taobao", "1688": "https://www.lovegobuy.com/product?id=${id}&shop_type=ali_1688" },
+  orientdig: { weidian: "https://orientdig.com/product/?shop_type=weidian&id=${id}", taobao: "https://orientdig.com/product/?shop_type=taobao&id=${id}", "1688": "https://orientdig.com/product/?shop_type=ali_1688&id=${id}" },
+  usfans: { weidian: "https://www.usfans.com/product/3/${id}", taobao: "https://www.usfans.com/product/2/${id}", "1688": "https://www.usfans.com/product/1/${id}" },
+  hoobuy: { weidian: "https://hoobuy.com/product/2/${id}", taobao: "https://hoobuy.com/product/1/${id}", "1688": "https://hoobuy.com/product/0/${id}" },
+  loongbuy: { weidian: "https://www.loongbuy.com/product-details?url=https%3A%2F%2Fweidian.com%2Fitem.html%3FitemID%3D${id}", taobao: "https://www.loongbuy.com/product-details?url=https%3A%2F%2Fitem.taobao.com%2Fitem.htm%3Fid%3D${id}", "1688": "https://www.loongbuy.com/product-details?url=https%3A%2F%2Fdetail.1688.com%2Foffer%2F${id}.html" },
+  cssbuy: { weidian: "https://www.cssbuy.com/shop/goodsDetail?id=${id}&type=weidian", taobao: "https://www.cssbuy.com/shop/goodsDetail?id=${id}&type=taobao", "1688": "https://www.cssbuy.com/shop/goodsDetail?id=${id}&type=1688" },
+  pikobuy: { weidian: "https://www.pikobuy.com/product/detail?productUrl=https%3A%2F%2Fweidian.com%2Fitem.html%3FitemID%3D${id}", taobao: "https://www.pikobuy.com/product/detail?productUrl=https%3A%2F%2Fitem.taobao.com%2Fitem.htm%3Fid%3D${id}", "1688": "https://www.pikobuy.com/product/detail?productUrl=https%3A%2F%2Fdetail.1688.com%2Foffer%2F${id}.html" },
+  superbuy: { weidian: "https://www.superbuy.com/en/page/buy/?url=https%3A%2F%2Fweidian.com%2Fitem.html%3FitemID%3D${id}", taobao: "https://www.superbuy.com/en/page/buy/?url=https%3A%2F%2Fitem.taobao.com%2Fitem.htm%3Fid%3D${id}", "1688": "https://www.superbuy.com/en/page/buy/?url=https%3A%2F%2Fdetail.1688.com%2Foffer%2F${id}.html" },
+}
+
+function rtFill(tpl, id) {
+  return String(tpl || "").split("${id}").join(String(id || "").replace(/[^\w.\-]/g, ""))
+}
+
+function rtPlat(meta) {
+  let p = (meta && meta.platform) || "weidian"
+  if (p == "tmall") return "taobao"
+  if (p == "1688" || p == "taobao" || p == "weidian") return p
+  return "weidian"
 }
 
 let agentGuys = [
-  { id: "litbuy", name: "Litbuy", pic: "gfx/agents/litbuy.png", mk: function (raw) { return "https://www.litbuy.com/product?url=" + encodeURIComponent(raw) } },
-  { id: "joyagoo", name: "Joyagoo", pic: "gfx/agents/joyagoo.png", mk: function (raw) { return "https://joyagoo.com/product?url=" + encodeURIComponent(raw) } },
-  { id: "hipobuy", name: "Hipobuy", pic: "gfx/agents/hipobuy.png", mk: function (raw, meta) {
-    if (meta.id) return "https://hipobuy.com/product/" + (meta.platform || "weidian") + "/" + meta.id
-    return "https://hipobuy.com/product?url=" + encodeURIComponent(raw)
-  } },
-  { id: "mulebuy", name: "Mulebuy", pic: "gfx/agents/mulebuy.png", mk: function (raw) { return "https://mulebuy.com/product?url=" + encodeURIComponent(raw) } },
-  { id: "kakobuy", name: "KakoBuy", pic: "gfx/agents/kakobuy.png", mk: function (raw) { return kakoWrap(raw) } },
-  { id: "oopbuy", name: "Oopbuy", pic: "gfx/agents/oopbuy.png", mk: function (raw, meta) {
-    let n = meta.platform == "taobao" || meta.platform == "tmall" ? "2" : meta.platform == "1688" ? "3" : "1"
-    if (meta.id) return "https://oopbuy.com/product/" + n + "/" + meta.id
-    return "https://oopbuy.com/product?url=" + encodeURIComponent(raw)
-  } },
-  { id: "gtbuy", name: "Gtbuy", pic: "gfx/agents/gtbuy.png", mk: function (raw) { return "https://www.gtbuy.com/product?url=" + encodeURIComponent(raw) } },
-  { id: "ossbuy", name: "Ossbuy", pic: "gfx/agents/ossbuy.png", mk: function (raw) { return "https://www.ossbuy.com/product?url=" + encodeURIComponent(raw) } },
-  { id: "cnfans", name: "CNFans", pic: "gfx/agents/cnfans.png", mk: function (raw, meta) {
-    if (meta.id && meta.platform == "weidian") return "https://cnfans.com/product?id=" + meta.id + "&shop_type=weidian"
-    if (meta.id && (meta.platform == "taobao" || meta.platform == "tmall")) return "https://cnfans.com/product?id=" + meta.id + "&shop_type=taobao"
-    if (meta.id && meta.platform == "1688") return "https://cnfans.com/product?id=" + meta.id + "&shop_type=ali_1688"
-    return "https://cnfans.com/product?url=" + encodeURIComponent(raw)
-  } },
-  { id: "sugargoo", name: "Sugargoo", pic: "https://unavatar.io/google/sugargoo.com", mk: function (raw) { return "https://www.sugargoo.com/index/item/index.html?u=" + encodeURIComponent(raw) } },
-  { id: "acbuy", name: "ACBuy", pic: "gfx/agents/acbuy.png", mk: function (raw) { return "https://www.acbuy.com/product?url=" + encodeURIComponent(raw) } },
-  { id: "lovegobuy", name: "LoveGoBuy", pic: "https://unavatar.io/google/lovegobuy.com", mk: function (raw) { return "https://www.lovegobuy.com/goods/details?url=" + encodeURIComponent(raw) } },
-  { id: "orientdig", name: "Orientdig", pic: "https://unavatar.io/google/orientdig.com", mk: function (raw) { return "https://orientdig.com/product?url=" + encodeURIComponent(raw) } },
-  { id: "allchinabuy", name: "AllChinabuy", pic: "https://unavatar.io/google/allchinabuy.com", mk: function (raw) { return "https://www.allchinabuy.com/en/page/buy/?from=search-input&url=" + encodeURIComponent(raw) } },
+  { id: "kakobuy", name: "KakoBuy", pic: "gfx/agents/kakobuy.png" },
+  { id: "litbuy", name: "LitBuy", pic: "gfx/agents/litbuy.png" },
+  { id: "oopbuy", name: "Oopbuy", pic: "gfx/agents/oopbuy.png" },
+  { id: "joyagoo", name: "JoyaGoo", pic: "gfx/agents/joyagoo.png" },
+  { id: "hipobuy", name: "Hipobuy", pic: "gfx/agents/hipobuy.png" },
+  { id: "mulebuy", name: "Mulebuy", pic: "gfx/agents/mulebuy.png" },
+  { id: "sugargoo", name: "Sugargoo", pic: "https://unavatar.io/google/sugargoo.com" },
+  { id: "gtbuy", name: "GTBuy", pic: "gfx/agents/gtbuy.png" },
+  { id: "usfans", name: "USFans", pic: "https://unavatar.io/google/usfans.com" },
+  { id: "hoobuy", name: "Hoobuy", pic: "https://unavatar.io/google/hoobuy.com" },
+  { id: "loongbuy", name: "LoongBuy", pic: "https://unavatar.io/google/loongbuy.com" },
+  { id: "lovegobuy", name: "LoveGoBuy", pic: "https://unavatar.io/google/lovegobuy.com" },
+  { id: "orientdig", name: "OrientDig", pic: "https://unavatar.io/google/orientdig.com" },
+  { id: "cssbuy", name: "CSSBuy", pic: "https://unavatar.io/google/cssbuy.com" },
+  { id: "pikobuy", name: "Pikobuy", pic: "https://unavatar.io/google/pikobuy.com" },
+  { id: "superbuy", name: "Superbuy", pic: "https://unavatar.io/google/superbuy.com" },
 ]
 
 let spotStuff = [
@@ -241,17 +264,17 @@ function rawPic(url) {
 function picFast(url) {
   let u = rawPic(url)
   if (u) return u
-  return "https://agentlinks.de/categories/accessories.svg"
+  return "icon.png"
 }
 
 function picOf(it) {
   if (it && it.img) return picFast(it.img)
-  return "https://agentlinks.de/categories/accessories.svg"
+  return "icon.png"
 }
 
 function imgTag(src, extra) {
   let s = freakAttr(src)
-  let fb = "https://agentlinks.de/categories/accessories.svg"
+  let fb = "icon.png"
   return '<img src="' + s + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src=\'' + fb + '\'"' + (extra || "") + "/>"
 }
 
@@ -323,14 +346,66 @@ function metaBits(raw) {
 function agentHref(it) {
   let raw = grabRaw(it)
   if (!raw) return ""
-  let g = agentGuys[0]
-  for (let i = 0; i < agentGuys.length; i++) if (agentGuys[i].id == st.agent) { g = agentGuys[i]; break }
-  return g.mk(raw, metaBits(raw))
+  let meta = metaBits(raw)
+  let plat = rtPlat(meta)
+  let id = meta.id || ""
+  if (!id) {
+    let m = String(raw).match(/(\d{8,})/)
+    if (m) id = m[1]
+  }
+  let key = st.agent
+  let hit = false
+  for (let i = 0; i < agentGuys.length; i++) if (agentGuys[i].id == key) { hit = true; break }
+  if (!hit) key = "kakobuy"
+  let pack = rtTpls[key] || rtTpls.kakobuy
+  let tpl = pack[plat] || pack.weidian
+  if (id && tpl) return rtFill(tpl, id)
+  return "https://item2.kakobuy.com/item/details?url=" + encodeURIComponent(raw)
 }
 
 function agentGuy() {
   for (let i = 0; i < agentGuys.length; i++) if (agentGuys[i].id == st.agent) return agentGuys[i]
-  return agentGuys[4]
+  return agentGuys[0]
+}
+
+function pokeSeen(id) {
+  if (!id) return
+  let out = [id]
+  for (let i = 0; i < seenLately.length; i++) if (seenLately[i] != id) out.push(seenLately[i])
+  seenLately = out.slice(0, 24)
+  try { localStorage.setItem("repshit-seen", JSON.stringify(seenLately)) } catch (e) {}
+}
+
+function seenBits() {
+  if (!seenLately.length) return ""
+  let row = []
+  for (let i = 0; i < seenLately.length && row.length < 12; i++) {
+    for (let j = 0; j < stuff.length; j++) if (stuff[j].id == seenLately[i]) { row.push(stuff[j]); break }
+  }
+  if (!row.length) return ""
+  let h = '<section class="section"><div class="section-head"><h2>Recently viewed</h2></div><div class="product-row">'
+  for (let i = 0; i < row.length; i++) h += cardBit(row[i])
+  return h + "</div></section>"
+}
+
+function cashNum(n) {
+  let rate = moneyRates[st.money] || 1
+  return (Number(n) || 0) * rate
+}
+
+function priceBar() {
+  let picks = [0, 25, 40, 60, 100, 150]
+  let h = '<div class="price-bar"><div class="price-row">'
+  for (let i = 0; i < picks.length; i++) {
+    let n = picks[i]
+    let lab = n ? ("under " + (moneySym[st.money] || "$") + n) : "any $"
+    h += '<button type="button" class="chip ' + (Number(st.maxCash) == n ? "on" : "") + '" data-maxcash="' + n + '">' + lab + "</button>"
+  }
+  h += '</div><div class="price-row">'
+  h += '<button type="button" class="chip ' + (st.sortBy == "mix" ? "on" : "") + '" data-sort="mix">mix</button>'
+  h += '<button type="button" class="chip ' + (st.sortBy == "cheap" ? "on" : "") + '" data-sort="cheap">cheap first</button>'
+  h += '<button type="button" class="chip ' + (st.sortBy == "spend" ? "on" : "") + '" data-sort="spend">pricey first</button>'
+  return h + "</div></div>"
 }
 
 function agentName() {
@@ -417,19 +492,22 @@ function copyBits(it) {
 }
 
 function siftStuff() {
-  let list = mixedBag
-  if (st.showWish || st.activeBrand || st.cat != "All" || st.q.trim()) {
-    list = []
-    let q = st.q.trim().toLowerCase()
-    for (let i = 0; i < mixedBag.length; i++) {
-      let it = mixedBag[i]
-      if (st.showWish && !st.wish.has(it.id)) continue
-      if (st.activeBrand && it.brand != st.activeBrand) continue
-      if (st.cat != "All" && it.cat != st.cat) continue
-      if (q && (it.name || "").toLowerCase().indexOf(q) < 0 && brandTxt(it.brand).toLowerCase().indexOf(q) < 0 && String(it.cat).toLowerCase().indexOf(q) < 0 && String(it.desc || "").toLowerCase().indexOf(q) < 0) continue
-      list.push(it)
-    }
+  let list = []
+  let q = st.q.trim().toLowerCase()
+  let needFilter = st.showWish || st.activeBrand || st.cat != "All" || q || st.maxCash || st.sortBy != "mix"
+  let src = mixedBag
+  for (let i = 0; i < src.length; i++) {
+    let it = src[i]
+    if (st.showWish && !st.wish.has(it.id)) continue
+    if (st.activeBrand && it.brand != st.activeBrand) continue
+    if (st.cat != "All" && it.cat != st.cat) continue
+    if (st.maxCash && cashNum(it.price) > st.maxCash) continue
+    if (q && (it.name || "").toLowerCase().indexOf(q) < 0 && brandTxt(it.brand).toLowerCase().indexOf(q) < 0 && String(it.cat).toLowerCase().indexOf(q) < 0 && String(it.desc || "").toLowerCase().indexOf(q) < 0) continue
+    list.push(it)
   }
+  if (!needFilter && st.sortBy == "mix" && !st.maxCash) list = mixedBag.slice()
+  if (st.sortBy == "cheap") list = list.slice().sort(function (a, b) { return (a.price || 0) - (b.price || 0) })
+  if (st.sortBy == "spend") list = list.slice().sort(function (a, b) { return (b.price || 0) - (a.price || 0) })
   return list
 }
 
@@ -560,6 +638,7 @@ function homeBits() {
   let fresh = mixedBag.slice(0, 18)
   let dealRow = dealsBag.slice(0, 16)
   let h = spotRow() + (st.hideStrip ? "" : logoRow())
+  h += seenBits()
   h += '<section class="section"><div class="section-head"><h2>Deals</h2></div><div class="product-row">'
   for (let i = 0; i < dealRow.length; i++) h += cardBit(dealRow[i])
   h += "</div></section>"
@@ -597,7 +676,7 @@ function brandsBits() {
 function findsBits() {
   let list = siftStuff()
   let shown = list.slice(0, st.pageSize)
-  let h = '<div class="section-head"><h2>' + (st.showWish ? "Wishlist" : "Finds") + '</h2><span class="linkish">' + list.length + "</span></div>" + catRow()
+  let h = '<div class="section-head"><h2>' + (st.showWish ? "Wishlist" : "Finds") + '</h2><span class="linkish">' + list.length + "</span></div>" + catRow() + priceBar()
   if (!shown.length) return h + '<div class="empty">' + (st.showWish ? "wishlist empty" : "no finds") + "</div>"
   h += '<div class="grid-products">'
   for (let i = 0; i < shown.length; i++) h += cardBit(shown[i])
@@ -658,8 +737,45 @@ function knobsBits() {
   return h
 }
 
+function haulFinds(q, lim) {
+  lim = lim || 8
+  let raw = String(q || "").toLowerCase()
+  if (!/haul|fit|outfit|full set|whole fit/i.test(raw)) return null
+  let under = raw.match(/under\s*\$?\s*(\d+)/) || raw.match(/below\s*\$?\s*(\d+)/) || raw.match(/budget\s*\$?\s*(\d+)/)
+  let budget = under ? Number(under[1]) : 150
+  let rate = moneyRates[st.money] || 1
+  let bagBudget = budget / rate
+  let want = ["Hoodies", "Shoes", "Jackets", "Pants", "Tops", "Shorts", "Accessories"]
+  let picked = []
+  let spent = 0
+  let used = {}
+  for (let c = 0; c < want.length && picked.length < lim; c++) {
+    let cat = want[c]
+    let best = null
+    for (let i = 0; i < stuff.length; i++) {
+      let it = stuff[i]
+      if (used[it.id]) continue
+      if (it.cat != cat) continue
+      if (!it.price || it.price <= 0) continue
+      if (spent + it.price > bagBudget) continue
+      if (/shoe|hoodie|jacket|pant|tee|dunk|puffer/i.test(raw)) {
+        let blob = (it.name + " " + it.brand).toLowerCase()
+        let words = raw.split(/[^a-z0-9]+/)
+        let ok = false
+        for (let w = 0; w < words.length; w++) if (words[w].length > 3 && blob.indexOf(words[w]) >= 0) ok = true
+        if (!ok && !/haul|fit|outfit|under|budget|build|me|a|with/i.test(words.join(" "))) { /* keep open */ }
+      }
+      if (!best || it.price < best.price) best = it
+    }
+    if (best) { picked.push(best); used[best.id] = 1; spent += best.price }
+  }
+  return picked.length ? picked : null
+}
+
 function huntFinds(q, lim) {
   lim = lim || 16
+  let haul = haulFinds(q, lim)
+  if (haul && haul.length) return haul
   let raw = String(q || "").toLowerCase()
   let words = raw.split(/[^a-z0-9+]+/).filter(function (w) { return w.length > 1 })
   if (!words.length) return []
@@ -670,7 +786,7 @@ function huntFinds(q, lim) {
   if (under) maxCash = Number(under[1])
   let around = raw.match(/(?:around|about|~)\s*\$?\s*(\d+)/)
   let nearCash = around ? Number(around[1]) : 0
-  let skip = /^(find|show|want|need|looking|recommend|cheap|fairly|link|buy|with|that|this|some|please|me|for|the|and|under|got|any|good|best|from|have|you|can|get|cop|w2c|like|just|really|also|still|into)$/
+  let skip = /^(find|show|want|need|looking|recommend|cheap|fairly|link|buy|with|that|this|some|please|me|for|the|and|under|got|any|good|best|from|have|you|can|get|cop|w2c|like|just|really|also|still|into|haul|fit|build)$/
   let scored = []
   for (let i = 0; i < stuff.length; i++) {
     let it = stuff[i]
@@ -808,7 +924,7 @@ function aiBits() {
   h += '</select></div><span class="ai-top-spacer"></span></div>'
   h += '<div class="ai-log" id="ai-log">'
   if (!msgs.length) {
-    h += '<div class="ai-empty"><strong>What can I help with?</strong><div class="ai-hints"><button type="button" data-ai-hint="find cheap nike shoes">Find cheap Nike shoes</button><button type="button" data-ai-hint="show winter hoodies under 40">Winter hoodies under 40</button><button type="button" data-ai-hint="where is wishlist">Where is wishlist</button><button type="button" data-ai-hint="how do agents work">How do agents work</button></div></div>'
+    h += '<div class="ai-empty"><strong>What can I help with?</strong><div class="ai-hints"><button type="button" data-ai-hint="find cheap nike shoes">Find cheap Nike shoes</button><button type="button" data-ai-hint="show winter hoodies under 40">Winter hoodies under 40</button><button type="button" data-ai-hint="build me a haul under 120 with hoodie shoes jacket">Haul under $120</button><button type="button" data-ai-hint="best dunks under 50">Best dunks under 50</button><button type="button" data-ai-hint="compare stussy hoodies">Compare Stussy hoodies</button><button type="button" data-ai-hint="where is wishlist">Where is wishlist</button></div></div>'
   }
   for (let i = 0; i < msgs.length; i++) {
     let msg = msgs[i]
@@ -855,12 +971,24 @@ function sheetBits() {
   return h + "</div></div>"
 }
 
+function installBits() {
+  if (hideInstall) return ""
+  let standalone = false
+  try { standalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone } catch (e) {}
+  if (standalone) return ""
+  let ios = /iphone|ipad|ipod/i.test(navigator.userAgent || "")
+  let can = !!installEvt || ios
+  if (!can && !ios) return ""
+  let tip = ios ? "tap share then Add to Home Screen" : "install rep shit on your phone"
+  return '<div class="install-bar"><div><b>homescreen</b><span>' + tip + '</span></div><button type="button" data-install>' + (ios ? "how" : "install") + '</button><button type="button" class="install-x" data-install-x>✕</button></div>'
+}
+
 function paint() {
   applyTheme()
   let root = document.getElementById("box")
   let body = st.tab == "home" ? homeBits() : st.tab == "brands" ? brandsBits() : st.tab == "finds" ? findsBits() : st.tab == "ai" ? aiBits() : knobsBits()
   let hideQ = st.tab == "settings" || (st.tab == "ai" && st.hideSearchAi)
-  root.innerHTML = '<div class="app-shell"><div class="topbar"><div class="brand-mark">rep <span>shit</span></div><div class="top-actions">' + moneyPick() + agentPick() + '<button class="icon-btn" data-theme-toggle title="theme">' + tinySvg(st.theme == "dark" ? "sun" : "moon") + '</button><button class="icon-btn ' + (st.showWish ? "on" : "") + '" data-wish-toggle>♥</button></div></div>' + (hideQ ? "" : '<div class="search-wrap"><div class="search-box">' + tinySvg("search") + '<input id="q" value="' + freakAttr(st.q) + '" placeholder="search here"/></div></div>') + '<main class="view" id="view">' + body + '</main><nav class="tabbar"><button class="tab ' + (st.tab == "home" ? "on" : "") + '" data-tab="home">' + tinySvg("home") + "<span>Home</span></button><button class=\"tab " + (st.tab == "brands" ? "on" : "") + '" data-tab="brands">' + tinySvg("brands") + "<span>Brands</span></button><button class=\"tab " + (st.tab == "finds" ? "on" : "") + '" data-tab="finds">' + tinySvg("finds") + "<span>Finds</span></button><button class=\"tab " + (st.tab == "ai" ? "on" : "") + '" data-tab="ai">' + tinySvg("ai") + "<span>AI</span></button><button class=\"tab " + (st.tab == "settings" ? "on" : "") + '" data-tab="settings">' + tinySvg("gear") + "<span>Settings</span></button></nav></div>" + sheetBits() + '<div class="toast" id="toast"></div>'
+  root.innerHTML = '<div class="app-shell">' + installBits() + '<div class="topbar"><div class="brand-mark">rep <span>shit</span></div><div class="top-actions">' + moneyPick() + agentPick() + '<button class="icon-btn" data-theme-toggle title="theme">' + tinySvg(st.theme == "dark" ? "sun" : "moon") + '</button><button class="icon-btn ' + (st.showWish ? "on" : "") + '" data-wish-toggle>♥</button></div></div>' + (hideQ ? "" : '<div class="search-wrap"><div class="search-box">' + tinySvg("search") + '<input id="q" value="' + freakAttr(st.q) + '" placeholder="search here"/></div></div>') + '<main class="view" id="view">' + body + '</main><nav class="tabbar"><button class="tab ' + (st.tab == "home" ? "on" : "") + '" data-tab="home">' + tinySvg("home") + "<span>Home</span></button><button class=\"tab " + (st.tab == "brands" ? "on" : "") + '" data-tab="brands">' + tinySvg("brands") + "<span>Brands</span></button><button class=\"tab " + (st.tab == "finds" ? "on" : "") + '" data-tab="finds">' + tinySvg("finds") + "<span>Finds</span></button><button class=\"tab " + (st.tab == "ai" ? "on" : "") + '" data-tab="ai">' + tinySvg("ai") + "<span>AI</span></button><button class=\"tab " + (st.tab == "settings" ? "on" : "") + '" data-tab="settings">' + tinySvg("gear") + "<span>Settings</span></button></nav></div>" + sheetBits() + '<div class="toast" id="toast"></div>'
   hookUp()
 }
 
@@ -868,18 +996,25 @@ function wannaShop(q) {
   let s = String(q || "").toLowerCase()
   if (!s.trim()) return false
   if (/how (do|does|to)|where (is|are)|what (is|are)|explain|help with|wishlist|currency|agent|theme|tab|settings|qc|tracker|model/i.test(s) && !/(find|buy|cheap|under \$?\d+|w2c|link|hoodie|shoe|dunk|jacket)/i.test(s)) return false
-  if (/\b(find|show me|looking for|got any|any good|recommend|buy|purchase|cheap|afford|budget|under \$?\d+|link for|w2c|cop me|pull up|hook me|search for)\b/i.test(s)) return true
+  if (/\b(find|show me|looking for|got any|any good|recommend|buy|purchase|cheap|afford|budget|under \$?\d+|link for|w2c|cop me|pull up|hook me|search for|haul|outfit|fit|compare)\b/i.test(s)) return true
   if (/\b(nike|jordan|adidas|hoodie|hoodies|shoe|shoes|dunk|yeezy|tee|jacket|pants|ugg|bape|stussy|supreme|balenciaga|chrome hearts|moncler|stone island|corteiz|trapstar|sp5der|hellstar|arc.?teryx|tnf|north face|samba|campus|af1|force|puffer|nuptse)\b/i.test(s)) return true
   return false
 }
 
 function localFindReply(q, hits) {
   if (!hits || !hits.length) return ""
-  let lines = ["pulled **" + hits.length + "** bag hits for **" + q + "**:"]
-  for (let i = 0; i < Math.min(hits.length, 4); i++) {
+  let haul = /haul|fit|outfit/i.test(q || "")
+  let lines = haul
+    ? ["rough haul from the bag for **" + q + "**:"]
+    : ["pulled **" + hits.length + "** bag hits for **" + q + "**:"]
+  let total = 0
+  let n = haul ? hits.length : Math.min(hits.length, 4)
+  for (let i = 0; i < n; i++) {
     let it = hits[i]
+    total += Number(it.price) || 0
     lines.push("- **" + it.name + "** · " + brandTxt(it.brand) + " · " + it.cat + " · " + cash(it.price))
   }
+  if (haul) lines.push("\napprox total **" + cash(total) + "** (item only, no shipping)")
   lines.push("\ntap a card for agent buy / copy link")
   return lines.join("\n")
 }
@@ -892,9 +1027,10 @@ function junkAiTxt(t) {
 
 function siteHelpBits() {
   return [
-    "app map: Home = winter/popular spots, logo marquee, deals, glow category rails, fresh grid.",
-    "Brands tab = all brands + logo strip. Finds tab = search/filter/wishlist. Settings = look/color/agent/ai knobs.",
-    "AI tab = this chat. top bar has currency, agent picker, theme, wishlist heart.",
+    "app map: Home = winter/popular spots, logo marquee, recently viewed, deals, glow rails, fresh grid.",
+    "Brands tab = all brands. Finds = search + category + price under chips + cheap/pricey sort + wishlist.",
+    "AI tab = this chat. haul prompts ok (under $X fit). top bar has currency, agent picker, theme, wishlist heart.",
+    "buy links are built like rep.tools converter from marketplace item id for the selected agent.",
     "item sheet = blurb, purchase via selected agent, copy item code/link, you might like.",
     "bag size ~" + stuff.length + " finds across " + tags.length + " brands.",
   ].join(" ")
@@ -1206,6 +1342,44 @@ function hookUp() {
       let it = null
       for (let i = 0; i < stuff.length; i++) if (stuff[i].id == id) { it = stuff[i]; break }
       st.sheetItem = it
+      pokeSeen(id)
+      paint()
+    }
+  })
+
+  document.querySelectorAll("[data-maxcash]").forEach(function (el) {
+    el.onclick = function () {
+      st.maxCash = Number(el.getAttribute("data-maxcash") || 0) || 0
+      localStorage.setItem("repshit-maxcash", String(st.maxCash))
+      st.pageSize = 36
+      paint()
+    }
+  })
+
+  document.querySelectorAll("[data-sort]").forEach(function (el) {
+    el.onclick = function () {
+      st.sortBy = el.getAttribute("data-sort") || "mix"
+      localStorage.setItem("repshit-sort", st.sortBy)
+      st.pageSize = 36
+      paint()
+    }
+  })
+
+  document.querySelectorAll("[data-install]").forEach(function (el) {
+    el.onclick = function () {
+      if (installEvt && installEvt.prompt) {
+        installEvt.prompt()
+        installEvt.userChoice.then(function () { installEvt = null; hideInstall = true; localStorage.setItem("repshit-noinstall", "1"); paint() }).catch(function () {})
+        return
+      }
+      popMsg("share → add to home screen")
+    }
+  })
+
+  document.querySelectorAll("[data-install-x]").forEach(function (el) {
+    el.onclick = function () {
+      hideInstall = true
+      localStorage.setItem("repshit-noinstall", "1")
       paint()
     }
   })
@@ -1392,6 +1566,33 @@ function kickoff() {
     boot()
   }).catch(function () {
     box.textContent = "couldnt load bag"
+  })
+}
+
+;(function migrateAgent() {
+  let ok = false
+  for (let i = 0; i < agentGuys.length; i++) if (agentGuys[i].id == st.agent) ok = true
+  if (!ok) {
+    st.agent = "kakobuy"
+    try { localStorage.setItem("repshit-agent", st.agent) } catch (e) {}
+  }
+})()
+
+window.addEventListener("beforeinstallprompt", function (e) {
+  e.preventDefault()
+  installEvt = e
+  if (!hideInstall) try { paint() } catch (err) {}
+})
+
+window.addEventListener("appinstalled", function () {
+  installEvt = null
+  hideInstall = true
+  try { localStorage.setItem("repshit-noinstall", "1") } catch (e) {}
+})
+
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", function () {
+    navigator.serviceWorker.register("sw.js").catch(function () {})
   })
 }
 
