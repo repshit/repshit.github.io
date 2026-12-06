@@ -99,9 +99,11 @@ svg{width:18px;height:18px;flex:0 0 auto;display:block}
 .cat-bar::-webkit-scrollbar{display:none}
 .chip{flex:0 0 auto;height:30px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--bg2);color:var(--soft);font-size:12px;font-weight:600}
 .chip.on{background:var(--accent);color:#fff;border-color:var(--accent)}
-.price-bar{margin:0 0 12px}
-.price-row{display:flex;gap:8px;overflow-x:auto;padding:0 0 8px;scrollbar-width:none}
-.price-row::-webkit-scrollbar{display:none}
+.price-bar{margin:0 0 14px;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:var(--bg2)}
+.price-slide-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+.price-lab{font-size:12px;font-weight:700;color:var(--soft)}
+.sort-seg{flex:0 0 auto}
+.price-slide{width:100%;accent-color:var(--accent);height:22px}
 .install-bar{display:flex;align-items:center;gap:8px;margin:8px 12px 0;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:var(--bg2)}
 .install-bar div{flex:1;min-width:0}
 .install-bar b{display:block;font-size:13px}

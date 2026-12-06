@@ -43,6 +43,7 @@ let st = {
   softMotion: localStorage.getItem("repshit-soft") == "1",
   maxCash: Number(localStorage.getItem("repshit-maxcash") || 0) || 0,
   sortBy: localStorage.getItem("repshit-sort") || "mix",
+  slideMax: 250,
 }
 
 let huePicks = ["#2563eb", "#7c3aed", "#db2777", "#dc2626", "#ea580c", "#ca8a04", "#16a34a", "#0891b2", "#0f766e", "#e11d48", "#4f46e5", "#ffffff"]
@@ -393,19 +394,24 @@ function cashNum(n) {
   return (Number(n) || 0) * rate
 }
 
+function priceCap() {
+  let top = Number(st.slideMax) || 250
+  let cur = Number(st.maxCash) || 0
+  if (!cur || cur >= top) return 0
+  return cur
+}
+
 function priceBar() {
-  let picks = [0, 25, 40, 60, 100, 150]
-  let h = '<div class="price-bar"><div class="price-row">'
-  for (let i = 0; i < picks.length; i++) {
-    let n = picks[i]
-    let lab = n ? ("under " + (moneySym[st.money] || "$") + n) : "any $"
-    h += '<button type="button" class="chip ' + (Number(st.maxCash) == n ? "on" : "") + '" data-maxcash="' + n + '">' + lab + "</button>"
-  }
-  h += '</div><div class="price-row">'
-  h += '<button type="button" class="chip ' + (st.sortBy == "mix" ? "on" : "") + '" data-sort="mix">mix</button>'
-  h += '<button type="button" class="chip ' + (st.sortBy == "cheap" ? "on" : "") + '" data-sort="cheap">cheap first</button>'
-  h += '<button type="button" class="chip ' + (st.sortBy == "spend" ? "on" : "") + '" data-sort="spend">pricey first</button>'
-  return h + "</div></div>"
+  let top = Number(st.slideMax) || 250
+  let cur = Number(st.maxCash) || 0
+  if (!cur || cur > top) cur = top
+  let sym = moneySym[st.money] || "$"
+  let lab = cur >= top ? "any price" : ("under " + sym + Math.round(cur))
+  let h = '<div class="price-bar">'
+  h += '<div class="price-slide-row"><span class="price-lab">' + lab + '</span>'
+  h += '<div class="knob-seg sort-seg"><button type="button" class="' + (st.sortBy == "cheap" ? "on" : "") + '" data-sort="cheap">asc</button><button type="button" class="' + (st.sortBy == "spend" ? "on" : "") + '" data-sort="spend">desc</button></div></div>'
+  h += '<input class="price-slide" type="range" min="5" max="' + top + '" step="5" value="' + cur + '" data-price-slide />'
+  return h + "</div>"
 }
 
 function agentName() {
@@ -491,21 +497,35 @@ function copyBits(it) {
   return { text: it.name || "", kind: "name" }
 }
 
+function trashFind(it) {
+  let n = String((it && it.name) || "").replace(/\s+/g, " ").trim()
+  let low = n.toLowerCase()
+  if (!n || n.length < 3) return true
+  if (!(Number(it.price) > 0)) return true
+  if (/^(site|web|sheet|find|csv|enc|near|rev|agent|id|oop|tt|tb|tmall|1688|ag|navigation|mrie|style=)\b/i.test(low)) return true
+  if (/^(site|web|sheet|find|csv|near|tb|enc|rev|agent)\s+\d+$/i.test(n)) return true
+  if (/^\d{6,}$/.test(n)) return true
+  if (!/[a-zA-Z]{3,}/.test(n)) return true
+  if (/^EXzgyj|apS#|Vz#Ng/i.test(n)) return true
+  if (/^(undefined|null|product|item|goods|title|name)$/i.test(n)) return true
+  return false
+}
+
 function siftStuff() {
   let list = []
   let q = st.q.trim().toLowerCase()
-  let needFilter = st.showWish || st.activeBrand || st.cat != "All" || q || st.maxCash || st.sortBy != "mix"
+  let cap = priceCap()
   let src = mixedBag
   for (let i = 0; i < src.length; i++) {
     let it = src[i]
+    if (trashFind(it)) continue
     if (st.showWish && !st.wish.has(it.id)) continue
     if (st.activeBrand && it.brand != st.activeBrand) continue
     if (st.cat != "All" && it.cat != st.cat) continue
-    if (st.maxCash && cashNum(it.price) > st.maxCash) continue
+    if (cap && cashNum(it.price) > cap) continue
     if (q && (it.name || "").toLowerCase().indexOf(q) < 0 && brandTxt(it.brand).toLowerCase().indexOf(q) < 0 && String(it.cat).toLowerCase().indexOf(q) < 0 && String(it.desc || "").toLowerCase().indexOf(q) < 0) continue
     list.push(it)
   }
-  if (!needFilter && st.sortBy == "mix" && !st.maxCash) list = mixedBag.slice()
   if (st.sortBy == "cheap") list = list.slice().sort(function (a, b) { return (a.price || 0) - (b.price || 0) })
   if (st.sortBy == "spend") list = list.slice().sort(function (a, b) { return (b.price || 0) - (a.price || 0) })
   return list
@@ -1347,18 +1367,27 @@ function hookUp() {
     }
   })
 
-  document.querySelectorAll("[data-maxcash]").forEach(function (el) {
-    el.onclick = function () {
-      st.maxCash = Number(el.getAttribute("data-maxcash") || 0) || 0
+  let slide = document.querySelector("[data-price-slide]")
+  if (slide) {
+    slide.oninput = function () {
+      let v = Number(slide.value) || 0
+      let top = Number(st.slideMax) || 250
+      st.maxCash = v >= top ? 0 : v
       localStorage.setItem("repshit-maxcash", String(st.maxCash))
+      let lab = document.querySelector(".price-lab")
+      let sym = moneySym[st.money] || "$"
+      if (lab) lab.textContent = st.maxCash ? ("under " + sym + Math.round(st.maxCash)) : "any price"
+    }
+    slide.onchange = function () {
       st.pageSize = 36
       paint()
     }
-  })
+  }
 
   document.querySelectorAll("[data-sort]").forEach(function (el) {
     el.onclick = function () {
-      st.sortBy = el.getAttribute("data-sort") || "mix"
+      let next = el.getAttribute("data-sort") || "mix"
+      st.sortBy = st.sortBy == next ? "mix" : next
       localStorage.setItem("repshit-sort", st.sortBy)
       st.pageSize = 36
       paint()
@@ -1504,6 +1533,7 @@ function boot() {
   dealsBag = []
   coldBag = []
   hotBag = []
+  let hi = 0
   for (let i = 0; i < rawItems.length; i++) {
     let it = rawItems[i]
     let row = {
@@ -1526,11 +1556,16 @@ function boot() {
       seller: it.z || it.seller || "",
       rating: it.y || it.rating || 0,
     }
+    if (trashFind(row)) continue
     stuff.push(row)
+    if (row.price > hi) hi = row.price
     if (row.deal) dealsBag.push(row)
     if (looksCold(row)) coldBag.push(row)
     if (looksHot(row)) hotBag.push(row)
   }
+  let rate = moneyRates[st.money] || 1
+  st.slideMax = Math.max(80, Math.min(400, Math.ceil((hi * rate) / 10) * 10 || 250))
+  if (!st.maxCash || st.maxCash > st.slideMax) st.maxCash = 0
   dealsBag = scramble(dealsBag)
   coldBag = scramble(coldBag)
   let seenHot = {}
