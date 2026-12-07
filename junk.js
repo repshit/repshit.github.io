@@ -20,6 +20,23 @@ try { seenLately = JSON.parse(localStorage.getItem("repshit-seen") || "[]") || [
 let installEvt = null
 let hideInstall = localStorage.getItem("repshit-noinstall") == "1"
 
+let qcBusy = false
+let qcPics = []
+let qcNote = ""
+let qcFor = ""
+let qcZoom = ""
+let haulBusy = false
+let haulData = null
+let haulQ = localStorage.getItem("repshit-tn") || ""
+let haulErr = ""
+
+let rtProx = [
+  "",
+  "https://my-cors-proxy.zenth.workers.dev/?url=",
+  "https://proxy.cors-proxy-ff5.workers.dev/?",
+  "https://cors-anywhere.ahkohd.workers.dev/?",
+]
+
 let st = {
   tab: "home",
   q: "",
@@ -362,6 +379,189 @@ function agentHref(it) {
   let tpl = pack[plat] || pack.weidian
   if (id && tpl) return rtFill(tpl, id)
   return "https://item2.kakobuy.com/item/details?url=" + encodeURIComponent(raw)
+}
+
+function rtAbs(path) {
+  if (!path) return ""
+  if (/^https?:\/\//i.test(path)) return path
+  return "https://rep.tools" + (path.charAt(0) == "/" ? path : "/" + path)
+}
+
+function qcPic(u) {
+  let abs = rtAbs(u)
+  try {
+    if (abs.indexOf("/api/img-proxy") >= 0) {
+      let q = new URL(abs)
+      let real = q.searchParams.get("url")
+      if (real) return real
+    }
+  } catch (e) {}
+  return abs
+}
+
+function rtHit(path, prox) {
+  let abs = "https://rep.tools" + path
+  if (!prox) return abs
+  if (prox.indexOf("url=") >= 0) return prox + encodeURIComponent(abs)
+  return prox + abs
+}
+
+function rtPost(path, body) {
+  let i = 0
+  function go() {
+    if (i >= rtProx.length) return Promise.reject(new Error("blocked"))
+    let prox = rtProx[i++]
+    return fetch(rtHit(path, prox), {
+      method: "POST",
+      headers: { "content-type": "application/json", accept: "application/json" },
+      body: JSON.stringify(body),
+    }).then(function (r) {
+      return r.text().then(function (t) {
+        let j = null
+        try { j = JSON.parse(t) } catch (e) {}
+        if (j && typeof j == "object") return j
+        return go()
+      })
+    }).catch(function () { return go() })
+  }
+  return go()
+}
+
+function wipeQc() {
+  qcBusy = false
+  qcPics = []
+  qcNote = ""
+  qcFor = ""
+  qcZoom = ""
+}
+
+function yankQc(it) {
+  if (!it) return
+  let raw = grabRaw(it)
+  if (!raw) {
+    qcNote = "no market link on this find"
+    qcPics = []
+    paint()
+    return
+  }
+  qcBusy = true
+  qcPics = []
+  qcNote = ""
+  qcFor = it.id
+  qcZoom = ""
+  paint()
+  rtPost("/api/qc", { url: raw, country: "US", qc4: true }).then(function (d) {
+    if (qcFor != it.id) return
+    qcBusy = false
+    let rows = (d && d.data) || []
+    qcPics = []
+    for (let i = 0; i < rows.length; i++) {
+      let p = rows[i]
+      if (!p || !p.image_url) continue
+      qcPics.push({
+        src: qcPic(p.image_url),
+        thumb: qcPic(p.thumb_url || p.image_url),
+        lab: p.set_label || p.sku_name || "",
+        when: p.qc_date || "",
+      })
+    }
+    if (!qcPics.length) qcNote = (d && (d.message || d.hint)) || "no qc photos yet"
+    else qcNote = qcPics.length + " qc shots"
+    paint()
+  }).catch(function () {
+    if (qcFor != it.id) return
+    qcBusy = false
+    qcNote = "qc fetch failed, try again"
+    paint()
+  })
+}
+
+function pullHaul() {
+  let tn = String(haulQ || "").replace(/\s+/g, "").trim()
+  if (!tn) {
+    haulErr = "paste a tracking number"
+    paint()
+    return
+  }
+  haulBusy = true
+  haulErr = ""
+  haulData = null
+  try { localStorage.setItem("repshit-tn", tn) } catch (e) {}
+  paint()
+  rtPost("/api/track", { tracking_number: tn, hint: 1 }).then(function (d) {
+    haulBusy = false
+    if (!d || d.error) {
+      haulErr = (d && (d.message || d.explanation)) || "couldnt track that"
+      haulData = null
+    } else {
+      haulData = d
+      haulErr = ""
+    }
+    paint()
+  }).catch(function () {
+    haulBusy = false
+    haulErr = "track failed, try again"
+    paint()
+  })
+}
+
+function haulBits() {
+  let h = '<div class="knob-block track-block"><div class="knob-head">package tracking</div>'
+  h += '<div class="contact-blurb">same engine as rep.tools — paste cn / intl tracking</div>'
+  h += '<div class="track-box"><input id="tn-q" value="' + freakAttr(haulQ) + '" placeholder="YT / SF / 4PX / YunExpress..."/><button type="button" data-track-go ' + (haulBusy ? "disabled" : "") + ">" + (haulBusy ? "..." : "track") + "</button></div>"
+  if (haulBusy) h += '<div class="track-load"><i></i><span>tracking your haul...</span></div>'
+  if (haulErr) h += '<div class="track-err">' + freakAttr(haulErr) + "</div>"
+  if (haulData) {
+    let d = haulData
+    let est = d.estimation || {}
+    h += '<div class="track-card">'
+    h += '<div class="track-top"><div><b>' + freakAttr(d.status || "update") + "</b><span>" + freakAttr(d.carrier || "carrier") + (d.source ? " · " + freakAttr(d.source) : "") + "</span></div><em>" + freakAttr(d.tracking_number || haulQ) + "</em></div>"
+    if (d.location) h += '<div class="track-loc">' + freakAttr(d.location) + "</div>"
+    if (d.explanation) h += '<p class="track-explain">' + freakAttr(d.explanation) + "</p>"
+    if (est.estimated_date || est.confidence_note) {
+      h += '<div class="track-est"><span>eta</span><b>' + freakAttr(est.estimated_date || "pending") + "</b>"
+      if (est.confidence_note) h += "<em>" + freakAttr(est.confidence_note) + "</em>"
+      h += "</div>"
+    }
+    let hist = d.history || d.checkpoints || []
+    if (hist.length) {
+      h += '<div class="track-line">'
+      for (let i = 0; i < hist.length; i++) {
+        let x = hist[i] || {}
+        let when = x.checkpoint_date || x.time || x.timestamp || x.date || ""
+        let where = x.location || x.city || ""
+        let what = x.tracking_detail || x.status || x.status_description || x.details || x.message || ""
+        h += '<div class="track-step"><i></i><div><b>' + freakAttr(what) + "</b>"
+        if (where) h += "<span>" + freakAttr(where) + "</span>"
+        if (when) h += "<em>" + freakAttr(when) + "</em>"
+        h += "</div></div>"
+      }
+      h += "</div>"
+    } else if (d.pending) {
+      h += '<div class="track-pending">waiting on first scan — usually 24-48h after label</div>'
+    }
+    h += "</div>"
+  }
+  return h + "</div>"
+}
+
+function qcBits(it) {
+  let h = '<div class="qc-wrap"><div class="qc-head"><div><b>QC photos</b><span>rep.tools finder</span></div>'
+  h += '<button type="button" class="qc-go" data-qc-go ' + (qcBusy ? "disabled" : "") + ">" + (qcBusy ? "fetching..." : (qcPics.length && qcFor == it.id ? "refresh" : "fetch qc")) + "</button></div>"
+  if (qcBusy && qcFor == it.id) h += '<div class="track-load"><i></i><span>pulling warehouse shots...</span></div>'
+  if (qcNote && qcFor == it.id) h += '<div class="qc-note">' + freakAttr(qcNote) + "</div>"
+  if (qcPics.length && qcFor == it.id) {
+    h += '<div class="qc-grid">'
+    for (let i = 0; i < qcPics.length; i++) {
+      let p = qcPics[i]
+      h += '<button type="button" class="qc-tile" data-qc-zoom="' + freakAttr(p.src) + '"><img src="' + freakAttr(p.thumb || p.src) + '" loading="lazy" alt="qc"/>'
+      if (p.lab) h += '<em>' + freakAttr(p.lab) + "</em>"
+      h += "</button>"
+    }
+    h += "</div>"
+  }
+  if (qcZoom) h += '<div class="qc-zoom" data-qc-unzoom><img src="' + freakAttr(qcZoom) + '" alt="qc big"/></div>'
+  return h + "</div>"
 }
 
 function agentGuy() {
@@ -759,7 +959,7 @@ function knobsBits() {
 }
 
 function helpBits() {
-  return '<div class="knob-page help-page">' + contactBits() + "</div>"
+  return '<div class="knob-page help-page">' + haulBits() + contactBits() + "</div>"
 }
 
 function socialSvg(which) {
@@ -1032,6 +1232,7 @@ function sheetBits() {
   if (buy) h += '<a class="buy-big" href="' + freakAttr(buy) + '" ' + (st.sameTab ? "" : 'target="_blank" rel="noopener"') + ">Purchase via " + freakAttr(agentName()) + "</a>"
   else h += '<div class="empty" style="padding:10px 0">no buy link</div>'
   h += '<button class="copy-big" data-copy-item type="button">Copy item ' + (copy.kind == "code" ? "code" : "link") + "</button>"
+  h += qcBits(it)
   h += likeRow(it)
   return h + "</div></div>"
 }
@@ -1096,7 +1297,8 @@ function siteHelpBits() {
     "Brands tab = all brands. Finds = search + category + price under chips + cheap/pricey sort + wishlist.",
     "AI tab = this chat. haul prompts ok (under $X fit). top bar has currency, agent picker, theme, wishlist heart.",
     "buy links are built like rep.tools converter from marketplace item id for the selected agent.",
-    "item sheet = blurb, purchase via selected agent, copy item code/link, you might like.",
+    "item sheet = blurb, purchase via selected agent, copy item code/link, fetch qc photos (rep.tools), you might like.",
+    "Help tab has package tracking via rep.tools track api.",
     "bag size ~" + stuff.length + " finds across " + tags.length + " brands.",
   ].join(" ")
 }
@@ -1406,6 +1608,7 @@ function hookUp() {
       let id = el.getAttribute("data-open")
       let it = null
       for (let i = 0; i < stuff.length; i++) if (stuff[i].id == id) { it = stuff[i]; break }
+      if (!it || !st.sheetItem || st.sheetItem.id != id) wipeQc()
       st.sheetItem = it
       pokeSeen(id)
       paint()
@@ -1475,7 +1678,49 @@ function hookUp() {
   })
 
   document.querySelectorAll("[data-close-sheet]").forEach(function (el) {
-    el.onclick = function () { st.sheetItem = null; paint() }
+    el.onclick = function () { st.sheetItem = null; wipeQc(); paint() }
+  })
+
+  document.querySelectorAll("[data-qc-go]").forEach(function (el) {
+    el.onclick = function (e) {
+      e.stopPropagation()
+      if (st.sheetItem) yankQc(st.sheetItem)
+    }
+  })
+
+  document.querySelectorAll("[data-qc-zoom]").forEach(function (el) {
+    el.onclick = function (e) {
+      e.stopPropagation()
+      qcZoom = el.getAttribute("data-qc-zoom") || ""
+      paint()
+    }
+  })
+
+  document.querySelectorAll("[data-qc-unzoom]").forEach(function (el) {
+    el.onclick = function (e) {
+      e.stopPropagation()
+      qcZoom = ""
+      paint()
+    }
+  })
+
+  let tn = document.getElementById("tn-q")
+  if (tn) {
+    tn.oninput = function () { haulQ = tn.value }
+    tn.onkeydown = function (e) {
+      if (e.key == "Enter") {
+        haulQ = tn.value
+        pullHaul()
+      }
+    }
+  }
+
+  document.querySelectorAll("[data-track-go]").forEach(function (el) {
+    el.onclick = function () {
+      let box = document.getElementById("tn-q")
+      if (box) haulQ = box.value
+      pullHaul()
+    }
   })
 
   document.querySelectorAll("[data-more]").forEach(function (el) {
