@@ -285,8 +285,74 @@ function picFast(url) {
   return "icon.png"
 }
 
+let picMemo = {}
+let picBusy = {}
+let picQ = []
+let picRun = 0
+
+function slapPic(id, src) {
+  if (!id || !src) return
+  let nodes = document.querySelectorAll('[data-open="' + id + '"] img')
+  for (let i = 0; i < nodes.length; i++) {
+    let n = nodes[i]
+    if (!n) continue
+    if (n.classList && n.classList.contains("qc-shot")) continue
+    n.src = src
+  }
+  if (st.sheetItem && st.sheetItem.id == id) {
+    let big = document.querySelector(".detail-swatch img")
+    if (big && !(big.classList && big.classList.contains("qc-shot"))) big.src = src
+  }
+}
+
+function pumpPic() {
+  while (picRun < 2 && picQ.length) {
+    let it = picQ.shift()
+    if (!it || !it.id) continue
+    if (picMemo[it.id] || it.img) { picBusy[it.id] = 2; continue }
+    picRun++
+    pullLinkQc(it).then(function (pics) {
+      let u = ""
+      if (pics && pics.length) u = qcPic(pics[0].src || "")
+      if (u) {
+        picMemo[it.id] = u
+        it.img = u
+        slapPic(it.id, u)
+      }
+      picBusy[it.id] = 2
+      picRun--
+      pumpPic()
+    }).catch(function () {
+      picBusy[it.id] = 2
+      picRun--
+      pumpPic()
+    })
+  }
+}
+
+function huntPic(it) {
+  if (!it || !it.id || picBusy[it.id] || picMemo[it.id] || it.img) return
+  picBusy[it.id] = 1
+  picQ.push(it)
+  pumpPic()
+}
+
 function picOf(it) {
-  if (it && it.img) return picFast(it.img)
+  if (!it) return "icon.png"
+  if (it.img) return picFast(it.img)
+  if (picMemo[it.id]) return picMemo[it.id]
+  huntPic(it)
+  let brand = it.brand
+  for (let i = 0; i < stuff.length; i++) {
+    let x = stuff[i]
+    if (x.id == it.id) continue
+    if (x.brand == brand && x.img) return picFast(x.img)
+  }
+  for (let i = 0; i < stuff.length; i++) {
+    let x = stuff[i]
+    if (x.id == it.id) continue
+    if (x.cat == it.cat && x.img) return picFast(x.img)
+  }
   return "icon.png"
 }
 
@@ -388,13 +454,30 @@ function rtAbs(path) {
 }
 
 function qcPic(u) {
-  return rtAbs(u)
+  let abs = rtAbs(u)
+  if (!abs) return ""
+  try {
+    if (abs.indexOf("/api/img-proxy") >= 0) {
+      let q = new URL(abs)
+      let real = q.searchParams.get("url")
+      if (real) return real
+    }
+  } catch (e) {}
+  return abs.replace(/([?&])wm=\d+/g, "$1").replace(/[?&]$/, "").replace(/\?&/, "?")
 }
 
 function qcThumb(u) {
   let abs = qcPic(u)
   if (!abs) return ""
-  if (abs.indexOf("/api/img-proxy") >= 0 && !/[?&]w=/.test(abs)) abs += (abs.indexOf("?") >= 0 ? "&" : "?") + "w=400"
+  if (abs.indexOf("/api/img-proxy") >= 0) {
+    if (!/[?&]w=/.test(abs)) abs += (abs.indexOf("?") >= 0 ? "&" : "?") + "w=400"
+    abs = abs.replace(/([?&])wm=\d+/g, "$1").replace(/[?&]$/, "").replace(/\?&/, "?")
+    try {
+      let q = new URL(abs.indexOf("http") == 0 ? abs : "https://rep.tools" + abs)
+      let real = q.searchParams.get("url")
+      if (real) return real
+    } catch (e2) {}
+  }
   return abs
 }
 
@@ -970,60 +1053,14 @@ function findsBits() {
   return h
 }
 
-function knobsBits() {
-  let mods = (window.repBrain && window.repBrain.mods) || [{ id: "auto", label: "auto" }]
-  let h = '<div class="knob-page">'
-  h += '<div class="knob-block"><div class="knob-head">look</div>'
-  h += '<div class="knob-row"><span>mode</span><div class="knob-seg"><button type="button" class="' + (st.theme == "dark" ? "on" : "") + '" data-knob-theme="dark">dark</button><button type="button" class="' + (st.theme == "light" ? "on" : "") + '" data-knob-theme="light">light</button></div></div>'
-  h += '<div class="knob-row tall"><span>main color</span><div class="hue-grid">'
-  for (let i = 0; i < huePicks.length; i++) {
-    let c = huePicks[i]
-    h += '<button type="button" class="hue-dot ' + (st.hue.toLowerCase() == c.toLowerCase() ? "on" : "") + '" data-knob-hue="' + c + '" style="background:' + c + '"></button>'
-  }
-  h += '</div></div>'
-  h += '<div class="knob-row"><span>custom</span><input class="hue-input" type="color" value="' + freakAttr(st.hue) + '" data-knob-hue-pick/></div>'
-  h += '<div class="knob-row"><span>fat cards</span><button type="button" class="knob-sw ' + (st.fatCards ? "on" : "") + '" data-knob-flip="fatCards">' + (st.fatCards ? "on" : "off") + "</button></div>"
-  h += '<div class="knob-row"><span>bigger text</span><button type="button" class="knob-sw ' + (st.bigType ? "on" : "") + '" data-knob-flip="bigType">' + (st.bigType ? "on" : "off") + "</button></div>"
-  h += '<div class="knob-row"><span>hide logo strip</span><button type="button" class="knob-sw ' + (st.hideStrip ? "on" : "") + '" data-knob-flip="hideStrip">' + (st.hideStrip ? "on" : "off") + "</button></div>"
-  h += '<div class="knob-row"><span>soft motion</span><button type="button" class="knob-sw ' + (st.softMotion ? "on" : "") + '" data-knob-flip="softMotion">' + (st.softMotion ? "on" : "off") + "</button></div>"
-  h += "</div>"
-
-  h += '<div class="knob-block"><div class="knob-head">shopping</div>'
-  h += '<div class="knob-row"><span>money</span><select data-knob-money class="knob-sel">'
-  let monies = ["USD", "EUR", "GBP", "CAD", "AUD", "CNY"]
-  for (let i = 0; i < monies.length; i++) h += '<option value="' + monies[i] + '"' + (st.money == monies[i] ? " selected" : "") + ">" + monies[i] + "</option>"
-  h += "</select></div>"
-  h += '<div class="knob-row"><span>agent</span><select data-knob-agent class="knob-sel">'
-  for (let i = 0; i < agentGuys.length; i++) h += '<option value="' + freakAttr(agentGuys[i].id) + '"' + (st.agent == agentGuys[i].id ? " selected" : "") + ">" + freakAttr(agentGuys[i].name) + "</option>"
-  h += "</select></div>"
-  h += '<div class="knob-row"><span>open buys</span><div class="knob-seg"><button type="button" class="' + (!st.sameTab ? "on" : "") + '" data-knob-sametab="0">new tab</button><button type="button" class="' + (st.sameTab ? "on" : "") + '" data-knob-sametab="1">same tab</button></div></div>'
-  h += '<div class="knob-row"><span>grid chunk</span><select data-knob-chunk class="knob-sel">'
-  let chunks = [24, 36, 48, 72]
-  for (let i = 0; i < chunks.length; i++) {
-    let n = chunks[i]
-    h += '<option value="' + n + '"' + (st.pageSize == n ? " selected" : "") + ">" + n + "</option>"
-  }
-  h += "</select></div>"
-  h += "</div>"
-
-  h += '<div class="knob-block"><div class="knob-head">ai</div>'
-  h += '<div class="knob-row"><span>default model</span><select data-knob-aimod class="knob-sel">'
-  for (let i = 0; i < mods.length; i++) h += '<option value="' + freakAttr(mods[i].id) + '"' + (st.aiModel == mods[i].id ? " selected" : "") + ">" + freakAttr(mods[i].label || mods[i].id) + "</option>"
-  h += "</select></div>"
-  h += '<div class="knob-row"><span>hide search on ai</span><button type="button" class="knob-sw ' + (st.hideSearchAi ? "on" : "") + '" data-knob-flip="hideSearchAi">' + (st.hideSearchAi ? "on" : "off") + "</button></div>"
-  h += '<div class="knob-row"><span>wipe chats</span><button type="button" class="knob-danger" data-knob-wipe-ai>clear</button></div>'
-  h += "</div>"
-
-  h += '<div class="knob-block"><div class="knob-head">data</div>'
-  h += '<div class="knob-row"><span>wishlist</span><button type="button" class="knob-danger" data-knob-wipe-wish>clear ' + st.wish.size + "</button></div>"
-  h += '<div class="knob-row"><span>bag size</span><em class="knob-meta">' + stuff.length + " finds</em></div>"
-  h += '<div class="knob-row"><span>reset knobs</span><button type="button" class="knob-danger" data-knob-yeet>reset</button></div>'
-  h += "</div></div>"
-  return h
-}
-
 function helpBits() {
-  return '<div class="knob-page help-page">' + contactBits() + "</div>"
+  let h = '<div class="knob-page help-page">'
+  h += '<div class="knob-block"><div class="knob-head">how this works</div>'
+  h += '<div class="help-blurb">home = rails + deals. brands = filter by house. finds = search + price slide + wishlist heart. ai = chat that can move around the app for you. track = paste a tracking number. buy links use whatever agent you picked up top.</div></div>'
+  h += '<div class="knob-block"><div class="knob-head">ai can do</div>'
+  h += '<div class="help-blurb">ask it to open a find, jump tabs, swap agent/money/theme, wishlist stuff, run a track lookup, or pull qc on the open item. it sees live bag hits + what tab youre on.</div></div>'
+  h += contactBits()
+  return h + "</div>"
 }
 
 function trackTabBits() {
@@ -1062,13 +1099,13 @@ function contactBits() {
 }
 
 function tabBody() {
+  if (st.tab == "settings") st.tab = "help"
   if (st.tab == "home") return homeBits()
   if (st.tab == "brands") return brandsBits()
   if (st.tab == "finds") return findsBits()
   if (st.tab == "ai") return aiBits()
   if (st.tab == "track") return trackTabBits()
-  if (st.tab == "help") return helpBits()
-  return knobsBits()
+  return helpBits()
 }
 
 function haulFinds(q, lim) {
@@ -1297,7 +1334,7 @@ function sheetBits() {
   let buy = agentHref(it)
   let wished = st.wish.has(it.id)
   let copy = copyBits(it)
-  let h = '<div class="sheet open" id="sheet"><div class="sheet-bg" data-close-sheet></div><div class="sheet-panel"><div class="sheet-handle"></div><div class="sheet-head"><div><p>' + freakAttr(brandTxt(it.brand)) + " - " + freakAttr(it.cat) + "</p><h2>" + freakAttr(it.name) + '</h2></div><button class="icon-btn" data-close-sheet>✕</button></div><div class="detail-swatch"><span class="heart ' + (wished ? "on" : "") + '" data-wish="' + freakAttr(it.id) + '">' + (wished ? "♥" : "♡") + '</span>' + imgTag(picFast(it.img)) + '</div><div class="price-lg">' + cash(it.price) + '</div><p class="item-blurb">' + freakAttr(blurbOf(it)) + "</p>"
+  let h = '<div class="sheet open" id="sheet"><div class="sheet-bg" data-close-sheet></div><div class="sheet-panel"><div class="sheet-handle"></div><div class="sheet-head"><div><p>' + freakAttr(brandTxt(it.brand)) + " - " + freakAttr(it.cat) + "</p><h2>" + freakAttr(it.name) + '</h2></div><button class="icon-btn" data-close-sheet>✕</button></div><div class="detail-swatch"><span class="heart ' + (wished ? "on" : "") + '" data-wish="' + freakAttr(it.id) + '">' + (wished ? "♥" : "♡") + '</span>' + imgTag(picOf(it)) + '</div><div class="price-lg">' + cash(it.price) + '</div><p class="item-blurb">' + freakAttr(blurbOf(it)) + "</p>"
   if (buy) h += '<a class="buy-big" href="' + freakAttr(buy) + '" ' + (st.sameTab ? "" : 'target="_blank" rel="noopener"') + ">Purchase via " + freakAttr(agentName()) + "</a>"
   else h += '<div class="empty" style="padding:10px 0">no buy link</div>'
   h += '<button class="copy-big" data-copy-item type="button">Copy item ' + (copy.kind == "code" ? "code" : "link") + "</button>"
@@ -1322,8 +1359,9 @@ function paint() {
   applyTheme()
   let root = document.getElementById("box")
   let body = tabBody()
-  let hideQ = st.tab == "settings" || st.tab == "help" || st.tab == "track" || (st.tab == "ai" && st.hideSearchAi)
-  root.innerHTML = '<div class="app-shell">' + installBits() + '<div class="topbar"><div class="brand-mark">rep <span>shit</span></div><div class="top-actions">' + moneyPick() + agentPick() + '<button class="icon-btn" data-theme-toggle title="theme">' + tinySvg(st.theme == "dark" ? "sun" : "moon") + '</button><button class="icon-btn ' + (st.showWish ? "on" : "") + '" data-wish-toggle>♥</button></div></div>' + (hideQ ? "" : '<div class="search-wrap"><div class="search-box">' + tinySvg("search") + '<input id="q" value="' + freakAttr(st.q) + '" placeholder="search here"/></div></div>') + '<main class="view" id="view">' + body + '</main><nav class="tabbar"><button class="tab ' + (st.tab == "home" ? "on" : "") + '" data-tab="home">' + tinySvg("home") + "<span>Home</span></button><button class=\"tab " + (st.tab == "brands" ? "on" : "") + '" data-tab="brands">' + tinySvg("brands") + "<span>Brands</span></button><button class=\"tab " + (st.tab == "finds" ? "on" : "") + '" data-tab="finds">' + tinySvg("finds") + "<span>Finds</span></button><button class=\"tab " + (st.tab == "ai" ? "on" : "") + '" data-tab="ai">' + tinySvg("ai") + "<span>AI</span></button><button class=\"tab " + (st.tab == "track" ? "on" : "") + '" data-tab="track">' + tinySvg("track") + "<span>Track</span></button><button class=\"tab " + (st.tab == "help" ? "on" : "") + '" data-tab="help">' + tinySvg("help") + "<span>Help</span></button><button class=\"tab " + (st.tab == "settings" ? "on" : "") + '" data-tab="settings">' + tinySvg("gear") + "<span>Settings</span></button></nav></div>" + sheetBits() + '<div class="toast" id="toast"></div>'
+  if (st.tab == "settings") st.tab = "help"
+  let hideQ = st.tab == "help" || st.tab == "track" || (st.tab == "ai" && st.hideSearchAi)
+  root.innerHTML = '<div class="app-shell">' + installBits() + '<div class="topbar"><div class="brand-mark">rep <span>shit</span></div><div class="top-actions">' + moneyPick() + agentPick() + '<button class="icon-btn" data-theme-toggle title="theme">' + tinySvg(st.theme == "dark" ? "sun" : "moon") + '</button><button class="icon-btn ' + (st.showWish ? "on" : "") + '" data-wish-toggle>♥</button></div></div>' + (hideQ ? "" : '<div class="search-wrap"><div class="search-box">' + tinySvg("search") + '<input id="q" value="' + freakAttr(st.q) + '" placeholder="search here"/></div></div>') + '<main class="view" id="view">' + body + '</main><nav class="tabbar"><button class="tab ' + (st.tab == "home" ? "on" : "") + '" data-tab="home">' + tinySvg("home") + "<span>Home</span></button><button class=\"tab " + (st.tab == "brands" ? "on" : "") + '" data-tab="brands">' + tinySvg("brands") + "<span>Brands</span></button><button class=\"tab " + (st.tab == "finds" ? "on" : "") + '" data-tab="finds">' + tinySvg("finds") + "<span>Finds</span></button><button class=\"tab " + (st.tab == "ai" ? "on" : "") + '" data-tab="ai">' + tinySvg("ai") + "<span>AI</span></button><button class=\"tab " + (st.tab == "track" ? "on" : "") + '" data-tab="track">' + tinySvg("track") + "<span>Track</span></button><button class=\"tab " + (st.tab == "help" ? "on" : "") + '" data-tab="help">' + tinySvg("help") + "<span>Help</span></button></nav></div>" + sheetBits() + '<div class="toast" id="toast"></div>'
   hookUp()
 }
 
@@ -1362,14 +1400,123 @@ function junkAiTxt(t) {
 
 function siteHelpBits() {
   return [
-    "app map: Home = winter/popular spots, logo marquee, recently viewed, deals, glow rails, fresh grid.",
-    "Brands tab = all brands. Finds = search + category + price under chips + cheap/pricey sort + wishlist.",
-    "AI tab = this chat. haul prompts ok (under $X fit). top bar has currency, agent picker, theme, wishlist heart.",
-    "buy links are built like rep.tools converter from marketplace item id for the selected agent.",
-    "item sheet = blurb, purchase via selected agent, copy item code/link, qc photos auto load, you might like.",
-    "Track tab = package tracking.",
+    "app map: Home rails/deals, Brands, Finds search+price+wishlist, AI chat with app control, Track packages, Help/contact.",
+    "top bar = currency + agent + theme + wishlist heart. no settings page anymore.",
+    "buy links = rep.tools style agent convert from marketplace id. sheet has qc photos + copy link.",
     "bag size ~" + stuff.length + " finds across " + tags.length + " brands.",
+    "live: tab=" + st.tab + " agent=" + st.agent + " money=" + st.money + " theme=" + st.theme + " wish=" + st.wish.size + " q=" + (st.q || "-") + " cat=" + st.cat + " brand=" + (st.activeBrand || "-") + " sheet=" + ((st.sheetItem && st.sheetItem.id) || "-") + " track=" + (haulQ || "-"),
   ].join(" ")
+}
+
+function findByLoose(val) {
+  let v = String(val || "").trim().toLowerCase()
+  if (!v) return null
+  for (let i = 0; i < stuff.length; i++) if (String(stuff[i].id).toLowerCase() == v) return stuff[i]
+  for (let i = 0; i < stuff.length; i++) if (String(stuff[i].name || "").toLowerCase() == v) return stuff[i]
+  for (let i = 0; i < stuff.length; i++) if (String(stuff[i].name || "").toLowerCase().indexOf(v) >= 0) return stuff[i]
+  return null
+}
+
+function doAiMoves(txt) {
+  let moves = []
+  let clean = String(txt || "").replace(/\[\[\s*([a-z]+)\s*:\s*([^\]]{0,160})\s*\]\]/gi, function (_, verb, val) {
+    moves.push([String(verb || "").toLowerCase(), String(val || "").trim()])
+    return ""
+  }).replace(/\n{3,}/g, "\n\n").trim()
+  let touched = false
+  for (let i = 0; i < moves.length; i++) {
+    let verb = moves[i][0]
+    let val = moves[i][1]
+    if (verb == "go" || verb == "tab") {
+      let t = val.toLowerCase()
+      if (t == "settings") t = "help"
+      if (/^(home|brands|finds|ai|track|help)$/.test(t)) { st.tab = t; st.spot = null; touched = true }
+    } else if (verb == "search" || verb == "q") {
+      st.q = val
+      st.tab = "finds"
+      st.showWish = false
+      st.activeBrand = null
+      st.pageSize = 36
+      touched = true
+    } else if (verb == "brand") {
+      st.activeBrand = val
+      st.tab = "brands"
+      st.showWish = false
+      st.pageSize = 36
+      touched = true
+    } else if (verb == "cat") {
+      st.cat = val || "All"
+      st.tab = "finds"
+      st.pageSize = 36
+      touched = true
+    } else if (verb == "agent") {
+      let hit = false
+      for (let a = 0; a < agentGuys.length; a++) if (agentGuys[a].id == val || String(agentGuys[a].name).toLowerCase() == val.toLowerCase()) { st.agent = agentGuys[a].id; hit = true; break }
+      if (hit) { localStorage.setItem("repshit-agent", st.agent); touched = true }
+    } else if (verb == "money" || verb == "currency") {
+      let m = String(val || "").toUpperCase()
+      if (moneyRates[m]) { st.money = m; localStorage.setItem("repshit-money", st.money); touched = true }
+    } else if (verb == "theme") {
+      let th = val.toLowerCase()
+      if (th == "dark" || th == "light") { st.theme = th; localStorage.setItem("repshit-theme", st.theme); touched = true }
+    } else if (verb == "wish" || verb == "save") {
+      let it = findByLoose(val) || (st.sheetItem && (!val || val == "this") ? st.sheetItem : null)
+      if (it) { st.wish.add(it.id); dumpWish(); touched = true }
+    } else if (verb == "unwish") {
+      let it = findByLoose(val) || st.sheetItem
+      if (it) { st.wish.delete(it.id); dumpWish(); touched = true }
+    } else if (verb == "open") {
+      let it = findByLoose(val)
+      if (it) {
+        wipeQc()
+        st.sheetItem = it
+        pokeSeen(it.id)
+        touched = true
+        yankQc(it)
+      }
+    } else if (verb == "close") {
+      st.sheetItem = null
+      wipeQc()
+      touched = true
+    } else if (verb == "buy") {
+      let it = findByLoose(val) || st.sheetItem
+      let href = it ? agentHref(it) : ""
+      if (href) {
+        if (st.sameTab) location.href = href
+        else window.open(href, "_blank", "noopener")
+        touched = true
+      }
+    } else if (verb == "track") {
+      haulQ = val
+      localStorage.setItem("repshit-tn", haulQ)
+      st.tab = "track"
+      touched = true
+      if (haulQ) pullHaul()
+    } else if (verb == "qc") {
+      let it = findByLoose(val) || st.sheetItem
+      if (it) { st.sheetItem = it; wipeQc(); yankQc(it); touched = true }
+    } else if (verb == "sort") {
+      if (/cheap|asc|low/.test(val)) st.sortBy = "cheap"
+      else if (/spend|desc|high|pricey/.test(val)) st.sortBy = "spend"
+      else st.sortBy = "mix"
+      localStorage.setItem("repshit-sort", st.sortBy)
+      touched = true
+    } else if (verb == "max" || verb == "under") {
+      st.maxCash = Number(val) || 0
+      localStorage.setItem("repshit-maxcash", String(st.maxCash))
+      st.tab = "finds"
+      touched = true
+    } else if (verb == "wishview") {
+      st.showWish = true
+      st.tab = "finds"
+      touched = true
+    } else if (verb == "spot") {
+      st.spot = val
+      st.tab = "home"
+      touched = true
+    }
+  }
+  return { txt: clean, did: moves.length, touched: touched }
 }
 
 function sendAi() {
@@ -1384,16 +1531,22 @@ function sendAi() {
   let shopMode = wannaShop(text)
   let hits = shopMode ? huntFinds(text, 16) : huntFinds(text, 8)
   if (!shopMode && hits.length >= 3) shopMode = true
-  let ctx = ""
+  let localMoves = doAiMoves(text)
+  if (localMoves.did) {
+    // user typed raw [[tags]] themselves
+  }
+  let ctx = siteHelpBits() + "\n"
   if (hits.length) ctx += bagCtxBits(hits) + "\n"
-  if (/how |where |what |wishlist|agent|theme|currency|tab|settings|rail|brand/i.test(text)) ctx += siteHelpBits()
+  ctx += "ACTION TAGS (emit inline when user wants the app to move, then talk normal): [[go:home|brands|finds|ai|track|help]] [[search:query]] [[brand:id]] [[cat:name]] [[open:id or name]] [[wish:id]] [[unwish:id]] [[buy:id]] [[agent:id]] [[money:USD]] [[theme:dark|light]] [[track:number]] [[qc:id]] [[sort:cheap|spend|mix]] [[max:40]] [[wishview:1]] [[close:1]] [[spot:winter|deals]]. never invent ids outside bag hits."
   paint()
   let log = document.getElementById("ai-log")
   if (log) log.scrollTop = log.scrollHeight
 
   let asker = window.repBrain && window.repBrain.ask
   if (!asker) {
-    pushAiMsg({ role: "assistant", content: hits.length ? localFindReply(text, hits) : "brain script missing lol", finds: shopMode ? hits : [] })
+    let local = hits.length ? localFindReply(text, hits) : "brain script missing lol"
+    let done = doAiMoves(local)
+    pushAiMsg({ role: "assistant", content: done.txt || local, finds: shopMode ? hits : [] })
     aiBusy = false
     paint()
     return
@@ -1408,6 +1561,8 @@ function sendAi() {
     }
     if (!txt && hits.length) txt = localFindReply(text, hits)
     if (!txt) txt = "empty brain"
+    let done = doAiMoves(txt)
+    txt = done.txt || txt
     let showFinds = shopMode || hits.length >= 2 ? hits : []
     pushAiMsg({ role: "assistant", content: txt, finds: showFinds })
     aiBusy = false
@@ -1452,127 +1607,6 @@ function hookUp() {
     el.onclick = function () {
       st.theme = st.theme == "dark" ? "light" : "dark"
       localStorage.setItem("repshit-theme", st.theme)
-      paint()
-    }
-  })
-
-  document.querySelectorAll("[data-knob-theme]").forEach(function (el) {
-    el.onclick = function () {
-      st.theme = el.getAttribute("data-knob-theme") || "dark"
-      localStorage.setItem("repshit-theme", st.theme)
-      paint()
-    }
-  })
-
-  document.querySelectorAll("[data-knob-hue]").forEach(function (el) {
-    el.onclick = function () {
-      st.hue = el.getAttribute("data-knob-hue") || "#2563eb"
-      localStorage.setItem("repshit-hue", st.hue)
-      paint()
-    }
-  })
-
-  let huePick = document.querySelector("[data-knob-hue-pick]")
-  if (huePick) huePick.oninput = function () {
-    st.hue = huePick.value
-    localStorage.setItem("repshit-hue", st.hue)
-    slapHue(st.hue)
-  }
-  if (huePick) huePick.onchange = function () {
-    st.hue = huePick.value
-    localStorage.setItem("repshit-hue", st.hue)
-    paint()
-  }
-
-  let flipMap = { fatCards: "repshit-fat", hideStrip: "repshit-nostrip", bigType: "repshit-bigtype", hideSearchAi: "repshit-nosearchai", softMotion: "repshit-soft" }
-  document.querySelectorAll("[data-knob-flip]").forEach(function (el) {
-    el.onclick = function () {
-      let k = el.getAttribute("data-knob-flip")
-      if (!k || !(k in flipMap)) return
-      st[k] = !st[k]
-      localStorage.setItem(flipMap[k], st[k] ? "1" : "0")
-      paint()
-    }
-  })
-
-  document.querySelectorAll("[data-knob-sametab]").forEach(function (el) {
-    el.onclick = function () {
-      st.sameTab = el.getAttribute("data-knob-sametab") == "1"
-      localStorage.setItem("repshit-sametab", st.sameTab ? "1" : "0")
-      paint()
-    }
-  })
-
-  let knobMoney = document.querySelector("[data-knob-money]")
-  if (knobMoney) knobMoney.onchange = function () {
-    st.money = knobMoney.value
-    localStorage.setItem("repshit-money", st.money)
-    paint()
-  }
-
-  let knobAgent = document.querySelector("[data-knob-agent]")
-  if (knobAgent) knobAgent.onchange = function () {
-    st.agent = knobAgent.value
-    localStorage.setItem("repshit-agent", st.agent)
-    paint()
-  }
-
-  let knobAi = document.querySelector("[data-knob-aimod]")
-  if (knobAi) knobAi.onchange = function () {
-    st.aiModel = knobAi.value
-    localStorage.setItem("repshit-ai", st.aiModel)
-    paint()
-  }
-
-  let knobChunk = document.querySelector("[data-knob-chunk]")
-  if (knobChunk) knobChunk.onchange = function () {
-    st.pageSize = Number(knobChunk.value) || 36
-    localStorage.setItem("repshit-chunk", String(st.pageSize))
-    paint()
-  }
-
-  document.querySelectorAll("[data-knob-wipe-wish]").forEach(function (el) {
-    el.onclick = function () {
-      st.wish = new Set()
-      dumpWish()
-      popMsg("wishlist cleared")
-      paint()
-    }
-  })
-
-  document.querySelectorAll("[data-knob-wipe-ai]").forEach(function (el) {
-    el.onclick = function () {
-      aiChats = []
-      aiChatId = ""
-      pruneAiChats()
-      if (!aiChats.length) newAiChat()
-      dumpAiChats()
-      popMsg("chats wiped")
-      paint()
-    }
-  })
-
-  document.querySelectorAll("[data-knob-yeet]").forEach(function (el) {
-    el.onclick = function () {
-      st.hue = "#2563eb"
-      st.fatCards = false
-      st.hideStrip = false
-      st.bigType = false
-      st.sameTab = false
-      st.hideSearchAi = false
-      st.softMotion = false
-      st.pageSize = 36
-      st.theme = "dark"
-      localStorage.setItem("repshit-hue", st.hue)
-      localStorage.setItem("repshit-fat", "0")
-      localStorage.setItem("repshit-nostrip", "0")
-      localStorage.setItem("repshit-bigtype", "0")
-      localStorage.setItem("repshit-sametab", "0")
-      localStorage.setItem("repshit-nosearchai", "0")
-      localStorage.setItem("repshit-soft", "0")
-      localStorage.setItem("repshit-chunk", "36")
-      localStorage.setItem("repshit-theme", "dark")
-      popMsg("knobs reset")
       paint()
     }
   })
