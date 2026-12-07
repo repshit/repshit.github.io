@@ -1977,10 +1977,8 @@ function boot() {
   let rate = moneyRates[st.money] || 1
   st.slideMax = Math.max(80, Math.min(400, Math.ceil((hi * rate) / 10) * 10 || 250))
   if (!st.maxCash || st.maxCash > st.slideMax) st.maxCash = 0
-  dealsBag = withPics(scramble(dealsBag.filter(gotPic).concat(dealsBag.filter(function (x) { return !gotPic(x) }))))
-  if (!dealsBag.filter(gotPic).length) dealsBag = scramble(dealsBag)
-  else dealsBag = scramble(dealsBag.filter(gotPic)).concat(scramble(dealsBag.filter(function (x) { return !gotPic(x) })))
-  coldBag = scramble(withPics(coldBag))
+  dealsBag = scramble(dealsBag.filter(gotPic)).concat(scramble(dealsBag.filter(function (x) { return !gotPic(x) })))
+  coldBag = withPics(scramble(coldBag))
   let seenHot = {}
   for (let i = 0; i < hotBag.length; i++) seenHot[hotBag[i].id] = 1
   if (hotBag.length < 900) {
