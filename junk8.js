@@ -700,13 +700,13 @@ function qcBits(it) {
     h += '<div class="qc-grid">'
     for (let i = 0; i < qcPics.length; i++) {
       let p = qcPics[i]
-      h += '<button type="button" class="qc-tile" data-qc-zoom="' + freakAttr(p.src) + '"><img src="' + freakAttr(p.thumb || p.src) + '" loading="lazy" referrerpolicy="no-referrer" alt="qc"/>'
+      h += '<button type="button" class="qc-tile" data-qc-zoom="' + freakAttr(p.src) + '"><img class="qc-shot" src="' + freakAttr(p.thumb || p.src) + '" loading="lazy" referrerpolicy="no-referrer" alt="qc"/><i class="qc-wm">rep shit</i>'
       if (p.lab) h += '<em>' + freakAttr(p.lab) + "</em>"
       h += "</button>"
     }
     h += "</div>"
   }
-  if (qcZoom) h += '<div class="qc-zoom" data-qc-unzoom><img src="' + freakAttr(qcZoom) + '" referrerpolicy="no-referrer" alt="qc big"/></div>'
+  if (qcZoom) h += '<div class="qc-zoom" data-qc-unzoom><div class="qc-zoom-frame"><img class="qc-shot" src="' + freakAttr(qcZoom) + '" referrerpolicy="no-referrer" alt="qc big"/><i class="qc-wm fat">rep shit</i></div></div>'
   return h + "</div>"
 }
 
