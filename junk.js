@@ -31,11 +31,14 @@ let haulQ = localStorage.getItem("repshit-tn") || ""
 let haulErr = ""
 
 let rtProx = [
-  "https://my-cors-proxy.zenth.workers.dev/?url=",
   "https://proxy.cors-proxy-ff5.workers.dev/?",
+  "https://my-cors-proxy.zenth.workers.dev/?url=",
   "https://cors-anywhere.ahkohd.workers.dev/?",
-  "",
 ]
+
+function nap(ms) {
+  return new Promise(function (ok) { setTimeout(ok, ms || 0) })
+}
 
 let st = {
   tab: "home",
@@ -286,72 +289,27 @@ function picFast(url) {
 }
 
 let picMemo = {}
-let picBusy = {}
-let picQ = []
-let picRun = 0
-
-function slapPic(id, src) {
-  if (!id || !src) return
-  let nodes = document.querySelectorAll('[data-open="' + id + '"] img')
-  for (let i = 0; i < nodes.length; i++) {
-    let n = nodes[i]
-    if (!n) continue
-    if (n.classList && n.classList.contains("qc-shot")) continue
-    n.src = src
-  }
-  if (st.sheetItem && st.sheetItem.id == id) {
-    let big = document.querySelector(".detail-swatch img")
-    if (big && !(big.classList && big.classList.contains("qc-shot"))) big.src = src
-  }
-}
-
-function pumpPic() {
-  while (picRun < 2 && picQ.length) {
-    let it = picQ.shift()
-    if (!it || !it.id) continue
-    if (picMemo[it.id] || it.img) { picBusy[it.id] = 2; continue }
-    picRun++
-    pullLinkQc(it).then(function (pics) {
-      let u = ""
-      if (pics && pics.length) u = qcPic(pics[0].src || "")
-      if (u) {
-        picMemo[it.id] = u
-        it.img = u
-        slapPic(it.id, u)
-      }
-      picBusy[it.id] = 2
-      picRun--
-      pumpPic()
-    }).catch(function () {
-      picBusy[it.id] = 2
-      picRun--
-      pumpPic()
-    })
-  }
-}
-
-function huntPic(it) {
-  if (!it || !it.id || picBusy[it.id] || picMemo[it.id] || it.img) return
-  picBusy[it.id] = 1
-  picQ.push(it)
-  pumpPic()
-}
 
 function picOf(it) {
   if (!it) return "icon.png"
   if (it.img) return picFast(it.img)
   if (picMemo[it.id]) return picMemo[it.id]
-  huntPic(it)
   let brand = it.brand
   for (let i = 0; i < stuff.length; i++) {
     let x = stuff[i]
     if (x.id == it.id) continue
-    if (x.brand == brand && x.img) return picFast(x.img)
+    if (x.brand == brand && x.img) {
+      picMemo[it.id] = picFast(x.img)
+      return picMemo[it.id]
+    }
   }
   for (let i = 0; i < stuff.length; i++) {
     let x = stuff[i]
     if (x.id == it.id) continue
-    if (x.cat == it.cat && x.img) return picFast(x.img)
+    if (x.cat == it.cat && x.img) {
+      picMemo[it.id] = picFast(x.img)
+      return picMemo[it.id]
+    }
   }
   return "icon.png"
 }
@@ -453,31 +411,21 @@ function rtAbs(path) {
   return "https://rep.tools" + (path.charAt(0) == "/" ? path : "/" + path)
 }
 
-function qcPic(u) {
+function qcClean(u) {
   let abs = rtAbs(u)
   if (!abs) return ""
-  try {
-    if (abs.indexOf("/api/img-proxy") >= 0) {
-      let q = new URL(abs)
-      let real = q.searchParams.get("url")
-      if (real) return real
-    }
-  } catch (e) {}
-  return abs.replace(/([?&])wm=\d+/g, "$1").replace(/[?&]$/, "").replace(/\?&/, "?")
+  abs = abs.replace(/([?&])wm=\d+/g, "$1").replace(/[?&]$/, "").replace(/\?&/, "?").replace(/\?$/, "")
+  return abs
+}
+
+function qcPic(u) {
+  return qcClean(u)
 }
 
 function qcThumb(u) {
-  let abs = qcPic(u)
+  let abs = qcClean(u)
   if (!abs) return ""
-  if (abs.indexOf("/api/img-proxy") >= 0) {
-    if (!/[?&]w=/.test(abs)) abs += (abs.indexOf("?") >= 0 ? "&" : "?") + "w=400"
-    abs = abs.replace(/([?&])wm=\d+/g, "$1").replace(/[?&]$/, "").replace(/\?&/, "?")
-    try {
-      let q = new URL(abs.indexOf("http") == 0 ? abs : "https://rep.tools" + abs)
-      let real = q.searchParams.get("url")
-      if (real) return real
-    } catch (e2) {}
-  }
+  if (abs.indexOf("/api/img-proxy") >= 0 && !/[?&]w=/.test(abs)) abs += (abs.indexOf("?") >= 0 ? "&" : "?") + "w=400"
   return abs
 }
 
@@ -490,9 +438,12 @@ function rtHit(path, prox) {
 
 function rtPost(path, body) {
   let i = 0
+  let tries = 0
+  let last = { data: [] }
   function go() {
-    if (i >= rtProx.length) return Promise.reject(new Error("blocked"))
-    let prox = rtProx[i++]
+    if (tries++ > 10) return Promise.resolve(last)
+    let prox = rtProx[i % rtProx.length]
+    i++
     return fetch(rtHit(path, prox), {
       method: "POST",
       headers: { "content-type": "application/json", accept: "application/json" },
@@ -501,28 +452,35 @@ function rtPost(path, body) {
       return r.text().then(function (t) {
         let j = null
         try { j = JSON.parse(t) } catch (e) {}
-        if (j && typeof j == "object") return j
-        return go()
+        if (j && typeof j == "object") last = j
+        if (r.status == 429 || r.status == 503 || r.status == 502) return nap(700 + tries * 350).then(go)
+        if (j && j.data && j.data.length) return j
+        if (j && j.sets && j.sets.length) return j
+        if (j && Array.isArray(j) && j.length) return { data: j }
+        return nap(180).then(go)
       })
-    }).catch(function () { return go() })
+    }).catch(function () { return nap(220).then(go) })
   }
   return go()
 }
 
 function rtGet(path) {
   let i = 0
+  let tries = 0
   function go() {
-    if (i >= rtProx.length) return Promise.reject(new Error("blocked"))
-    let prox = rtProx[i++]
+    if (tries++ > 8) return Promise.reject(new Error("blocked"))
+    let prox = rtProx[i % rtProx.length]
+    i++
     return fetch(rtHit(path, prox), {
       method: "GET",
       headers: { accept: "application/json,text/html,*/*" },
     }).then(function (r) {
       return r.text().then(function (t) {
+        if (r.status == 429 || r.status == 503) return nap(700 + tries * 300).then(go)
         if (t && t.length > 2) return { ok: r.ok, status: r.status, text: t }
-        return go()
+        return nap(160).then(go)
       })
-    }).catch(function () { return go() })
+    }).catch(function () { return nap(200).then(go) })
   }
   return go()
 }
@@ -577,6 +535,21 @@ function pullLinkQc(it) {
   if (raw) urls.push(raw)
   let buy = agentHref(it)
   if (buy && buy != raw) urls.push(buy)
+  let meta = metaBits(raw || "")
+  if (meta.id) {
+    let wid = "https://weidian.com/item.html?itemID=" + meta.id
+    if (urls.indexOf(wid) < 0) urls.push(wid)
+    urls.push("https://item2.kakobuy.com/item/details?url=" + encodeURIComponent(wid))
+    urls.push("https://www.oopbuy.com/product/weidian/" + meta.id)
+  }
+  if (!urls.length) {
+    let m = String((it && (it.id || it.raw || "")) || "").match(/(\d{8,})/)
+    if (m) {
+      let wid = "https://weidian.com/item.html?itemID=" + m[1]
+      urls.push(wid)
+      urls.push("https://item2.kakobuy.com/item/details?url=" + encodeURIComponent(wid))
+    }
+  }
   if (!urls.length) return Promise.resolve([])
   function one(i) {
     if (i >= urls.length) return Promise.resolve([])
@@ -589,7 +562,7 @@ function pullLinkQc(it) {
         pushQcPic(out, p.image_url, p.set_label || p.sku_name || "")
       }
       if (out.length) return out
-      return one(i + 1)
+      return nap(260).then(function () { return one(i + 1) })
     }).catch(function () { return one(i + 1) })
   }
   return one(0)
