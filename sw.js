@@ -1,4 +1,4 @@
-const CACHE = "repshit-v7"
+const CACHE = "repshit-v8"
 const PRE = ["./index.html", "./icon.png", "./manifest.webmanifest"]
 
 self.addEventListener("install", function (e) {
