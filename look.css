@@ -172,6 +172,10 @@ max-width:none;
 .product-card .body .muted{color:var(--mute);font-size:10px;margin-bottom:3px}
 .product-card .body .title{font-size:12px;font-weight:600;line-height:1.25;height:2.5em;overflow:hidden;margin-bottom:6px}
 .product-card .body .price{font-size:13px;font-weight:700;margin-top:auto}
+.stars{display:flex;align-items:center;gap:4px;margin:0 0 5px;font-size:11px;letter-spacing:.02em;color:#e6b84d;line-height:1}
+.stars em{font-style:normal;font-size:10px;font-weight:700;color:var(--mute);letter-spacing:0}
+.sheet .stars{margin:0 0 10px;font-size:14px}
+.sheet .stars em{font-size:12px}
 
 .grid-products{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .grid-products .product-card{width:auto}

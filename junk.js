@@ -20,7 +20,7 @@ try { seenLately = JSON.parse(localStorage.getItem("repshit-seen") || "[]") || [
 let installEvt = null
 let hideInstall = localStorage.getItem("repshit-noinstall") == "1"
 
-let qcBusy = false
+let qcBusy = ""
 let qcPics = []
 let qcNote = ""
 let qcFor = ""
@@ -288,29 +288,9 @@ function picFast(url) {
   return "icon.png"
 }
 
-let picMemo = {}
-
 function picOf(it) {
   if (!it) return "icon.png"
   if (it.img) return picFast(it.img)
-  if (picMemo[it.id]) return picMemo[it.id]
-  let brand = it.brand
-  for (let i = 0; i < stuff.length; i++) {
-    let x = stuff[i]
-    if (x.id == it.id) continue
-    if (x.brand == brand && x.img) {
-      picMemo[it.id] = picFast(x.img)
-      return picMemo[it.id]
-    }
-  }
-  for (let i = 0; i < stuff.length; i++) {
-    let x = stuff[i]
-    if (x.id == it.id) continue
-    if (x.cat == it.cat && x.img) {
-      picMemo[it.id] = picFast(x.img)
-      return picMemo[it.id]
-    }
-  }
   return "icon.png"
 }
 
@@ -438,12 +418,12 @@ function rtHit(path, prox) {
 
 function rtPost(path, body) {
   let i = 0
-  let tries = 0
+  let hot = 0
   let last = { data: [] }
   function go() {
-    if (tries++ > 10) return Promise.resolve(last)
-    let prox = rtProx[i % rtProx.length]
-    i++
+    if (i >= rtProx.length && hot > 4) return Promise.resolve(last)
+    if (i >= rtProx.length) i = 0
+    let prox = rtProx[i++]
     return fetch(rtHit(path, prox), {
       method: "POST",
       headers: { "content-type": "application/json", accept: "application/json" },
@@ -453,34 +433,41 @@ function rtPost(path, body) {
         let j = null
         try { j = JSON.parse(t) } catch (e) {}
         if (j && typeof j == "object") last = j
-        if (r.status == 429 || r.status == 503 || r.status == 502) return nap(700 + tries * 350).then(go)
+        if (r.status == 429 || r.status == 503 || r.status == 502) {
+          hot++
+          return nap(600 + hot * 280).then(go)
+        }
         if (j && j.data && j.data.length) return j
         if (j && j.sets && j.sets.length) return j
         if (j && Array.isArray(j) && j.length) return { data: j }
-        return nap(180).then(go)
+        if (j && typeof j == "object") return j
+        return go()
       })
-    }).catch(function () { return nap(220).then(go) })
+    }).catch(function () { return go() })
   }
   return go()
 }
 
 function rtGet(path) {
   let i = 0
-  let tries = 0
+  let hot = 0
   function go() {
-    if (tries++ > 8) return Promise.reject(new Error("blocked"))
-    let prox = rtProx[i % rtProx.length]
-    i++
+    if (i >= rtProx.length && hot > 3) return Promise.reject(new Error("blocked"))
+    if (i >= rtProx.length) i = 0
+    let prox = rtProx[i++]
     return fetch(rtHit(path, prox), {
       method: "GET",
       headers: { accept: "application/json,text/html,*/*" },
     }).then(function (r) {
       return r.text().then(function (t) {
-        if (r.status == 429 || r.status == 503) return nap(700 + tries * 300).then(go)
+        if (r.status == 429 || r.status == 503) {
+          hot++
+          return nap(600 + hot * 250).then(go)
+        }
         if (t && t.length > 2) return { ok: r.ok, status: r.status, text: t }
-        return nap(160).then(go)
+        return go()
       })
-    }).catch(function () { return nap(200).then(go) })
+    }).catch(function () { return go() })
   }
   return go()
 }
@@ -493,11 +480,21 @@ function rtProdBits(it) {
 }
 
 function wipeQc() {
-  qcBusy = false
+  qcBusy = ""
   qcPics = []
   qcNote = ""
   qcFor = ""
   qcZoom = ""
+}
+
+function rateBits(it) {
+  let n = Number(it && it.rating) || 0
+  if (!(n > 0)) return ""
+  if (n > 5) n = n > 10 ? Math.min(5, n / 20) : Math.min(5, n)
+  let full = Math.max(0, Math.min(5, Math.round(n)))
+  let s = ""
+  for (let i = 0; i < 5; i++) s += i < full ? "★" : "☆"
+  return '<div class="stars" title="' + freakAttr(String(Math.round(n * 10) / 10)) + '">' + s + "<em>" + freakAttr(String(Math.round(n * 10) / 10)) + "</em></div>"
 }
 
 function pushQcPic(bag, src, lab) {
@@ -532,24 +529,20 @@ function pullProductQc(it) {
 function pullLinkQc(it) {
   let raw = grabRaw(it)
   let urls = []
-  if (raw) urls.push(raw)
-  let buy = agentHref(it)
-  if (buy && buy != raw) urls.push(buy)
+  let seenU = {}
+  function pushU(u) {
+    if (!u || seenU[u]) return
+    seenU[u] = 1
+    urls.push(u)
+  }
+  pushU(raw)
   let meta = metaBits(raw || "")
-  if (meta.id) {
-    let wid = "https://weidian.com/item.html?itemID=" + meta.id
-    if (urls.indexOf(wid) < 0) urls.push(wid)
-    urls.push("https://item2.kakobuy.com/item/details?url=" + encodeURIComponent(wid))
-    urls.push("https://www.oopbuy.com/product/weidian/" + meta.id)
-  }
-  if (!urls.length) {
+  let id = meta.id || ""
+  if (!id) {
     let m = String((it && (it.id || it.raw || "")) || "").match(/(\d{8,})/)
-    if (m) {
-      let wid = "https://weidian.com/item.html?itemID=" + m[1]
-      urls.push(wid)
-      urls.push("https://item2.kakobuy.com/item/details?url=" + encodeURIComponent(wid))
-    }
+    if (m) id = m[1]
   }
+  if (id) pushU("https://weidian.com/item.html?itemID=" + id)
   if (!urls.length) return Promise.resolve([])
   function one(i) {
     if (i >= urls.length) return Promise.resolve([])
@@ -562,7 +555,7 @@ function pullLinkQc(it) {
         pushQcPic(out, p.image_url, p.set_label || p.sku_name || "")
       }
       if (out.length) return out
-      return nap(260).then(function () { return one(i + 1) })
+      return one(i + 1)
     }).catch(function () { return one(i + 1) })
   }
   return one(0)
@@ -571,15 +564,25 @@ function pullLinkQc(it) {
 function yankQc(it) {
   if (!it) return
   if (qcBusy && qcFor == it.id) return
-  qcBusy = true
+  let ticket = String(it.id || "") + "-" + Date.now()
   qcPics = []
   qcNote = ""
   qcFor = it.id
   qcZoom = ""
+  qcBusy = ticket
   paint()
+  let dead = false
+  let timer = setTimeout(function () {
+    if (qcBusy != ticket) return
+    dead = true
+    qcBusy = ""
+    if (!qcPics.length) qcNote = "none yet"
+    paint()
+  }, 14000)
   Promise.all([pullProductQc(it), pullLinkQc(it)]).then(function (pair) {
-    if (qcFor != it.id) return
-    qcBusy = false
+    clearTimeout(timer)
+    if (dead || qcFor != it.id || qcBusy != ticket) return
+    qcBusy = ""
     let out = []
     let a = pair[0] || []
     let b = pair[1] || []
@@ -589,8 +592,9 @@ function yankQc(it) {
     qcNote = out.length ? "" : "none yet"
     paint()
   }).catch(function () {
-    if (qcFor != it.id) return
-    qcBusy = false
+    clearTimeout(timer)
+    if (dead || qcFor != it.id || qcBusy != ticket) return
+    qcBusy = ""
     qcNote = "qc failed, try again"
     paint()
   })
@@ -873,12 +877,12 @@ function tinySvg(which) {
 function cardBit(it) {
   let wishOn = st.wish.has(it.id) ? "on" : ""
   let tag = it.deal ? '<span class="tag">DEAL</span>' : (it.batch ? ('<span class="tag">' + freakAttr(it.batch) + "</span>") : "")
-  return '<button class="product-card" data-open="' + freakAttr(it.id) + '"><div class="thumb">' + tag + '<span class="heart ' + wishOn + '" data-wish="' + freakAttr(it.id) + '">♥</span>' + imgTag(picOf(it)) + '</div><div class="body"><div class="title">' + freakAttr(it.name) + '</div><div class="muted">' + freakAttr(it.cat) + '</div><div class="price">' + cash(it.price) + "</div></div></button>"
+  return '<button class="product-card" data-open="' + freakAttr(it.id) + '"><div class="thumb">' + tag + '<span class="heart ' + wishOn + '" data-wish="' + freakAttr(it.id) + '">♥</span>' + imgTag(picOf(it)) + '</div><div class="body"><div class="title">' + freakAttr(it.name) + '</div><div class="muted">' + freakAttr(it.cat) + "</div>" + rateBits(it) + '<div class="price">' + cash(it.price) + "</div></div></button>"
 }
 
 function likeBit(it) {
   let wishOn = st.wish.has(it.id) ? "on" : ""
-  return '<button class="like-card" data-open="' + freakAttr(it.id) + '"><div class="thumb"><span class="heart ' + wishOn + '" data-wish="' + freakAttr(it.id) + '">♥</span>' + imgTag(picOf(it)) + '</div><div class="body"><div class="title">' + freakAttr(it.name) + '</div><div class="muted">' + freakAttr(it.cat) + '</div><div class="price">' + cash(it.price) + "</div></div></button>"
+  return '<button class="like-card" data-open="' + freakAttr(it.id) + '"><div class="thumb"><span class="heart ' + wishOn + '" data-wish="' + freakAttr(it.id) + '">♥</span>' + imgTag(picOf(it)) + '</div><div class="body"><div class="title">' + freakAttr(it.name) + '</div><div class="muted">' + freakAttr(it.cat) + "</div>" + rateBits(it) + '<div class="price">' + cash(it.price) + "</div></div></button>"
 }
 
 function catRow() {
@@ -1307,7 +1311,7 @@ function sheetBits() {
   let buy = agentHref(it)
   let wished = st.wish.has(it.id)
   let copy = copyBits(it)
-  let h = '<div class="sheet open" id="sheet"><div class="sheet-bg" data-close-sheet></div><div class="sheet-panel"><div class="sheet-handle"></div><div class="sheet-head"><div><p>' + freakAttr(brandTxt(it.brand)) + " - " + freakAttr(it.cat) + "</p><h2>" + freakAttr(it.name) + '</h2></div><button class="icon-btn" data-close-sheet>✕</button></div><div class="detail-swatch"><span class="heart ' + (wished ? "on" : "") + '" data-wish="' + freakAttr(it.id) + '">' + (wished ? "♥" : "♡") + '</span>' + imgTag(picOf(it)) + '</div><div class="price-lg">' + cash(it.price) + '</div><p class="item-blurb">' + freakAttr(blurbOf(it)) + "</p>"
+  let h = '<div class="sheet open" id="sheet"><div class="sheet-bg" data-close-sheet></div><div class="sheet-panel"><div class="sheet-handle"></div><div class="sheet-head"><div><p>' + freakAttr(brandTxt(it.brand)) + " - " + freakAttr(it.cat) + "</p><h2>" + freakAttr(it.name) + '</h2></div><button class="icon-btn" data-close-sheet>✕</button></div><div class="detail-swatch"><span class="heart ' + (wished ? "on" : "") + '" data-wish="' + freakAttr(it.id) + '">' + (wished ? "♥" : "♡") + '</span>' + imgTag(picOf(it)) + '</div><div class="price-lg">' + cash(it.price) + "</div>" + rateBits(it) + '<p class="item-blurb">' + freakAttr(blurbOf(it)) + "</p>"
   if (buy) h += '<a class="buy-big" href="' + freakAttr(buy) + '" ' + (st.sameTab ? "" : 'target="_blank" rel="noopener"') + ">Purchase via " + freakAttr(agentName()) + "</a>"
   else h += '<div class="empty" style="padding:10px 0">no buy link</div>'
   h += '<button class="copy-big" data-copy-item type="button">Copy item ' + (copy.kind == "code" ? "code" : "link") + "</button>"
