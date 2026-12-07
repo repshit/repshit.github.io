@@ -31,10 +31,10 @@ let haulQ = localStorage.getItem("repshit-tn") || ""
 let haulErr = ""
 
 let rtProx = [
-  "",
   "https://my-cors-proxy.zenth.workers.dev/?url=",
   "https://proxy.cors-proxy-ff5.workers.dev/?",
   "https://cors-anywhere.ahkohd.workers.dev/?",
+  "",
 ]
 
 let st = {
@@ -388,19 +388,18 @@ function rtAbs(path) {
 }
 
 function qcPic(u) {
-  let abs = rtAbs(u)
-  try {
-    if (abs.indexOf("/api/img-proxy") >= 0) {
-      let q = new URL(abs)
-      let real = q.searchParams.get("url")
-      if (real) return real
-    }
-  } catch (e) {}
+  return rtAbs(u)
+}
+
+function qcThumb(u) {
+  let abs = qcPic(u)
+  if (!abs) return ""
+  if (abs.indexOf("/api/img-proxy") >= 0 && !/[?&]w=/.test(abs)) abs += (abs.indexOf("?") >= 0 ? "&" : "?") + "w=400"
   return abs
 }
 
 function rtHit(path, prox) {
-  let abs = "https://rep.tools" + path
+  let abs = /^https?:\/\//i.test(path) ? path : ("https://rep.tools" + (String(path).charAt(0) == "/" ? path : "/" + path))
   if (!prox) return abs
   if (prox.indexOf("url=") >= 0) return prox + encodeURIComponent(abs)
   return prox + abs
@@ -427,6 +426,31 @@ function rtPost(path, body) {
   return go()
 }
 
+function rtGet(path) {
+  let i = 0
+  function go() {
+    if (i >= rtProx.length) return Promise.reject(new Error("blocked"))
+    let prox = rtProx[i++]
+    return fetch(rtHit(path, prox), {
+      method: "GET",
+      headers: { accept: "application/json,text/html,*/*" },
+    }).then(function (r) {
+      return r.text().then(function (t) {
+        if (t && t.length > 2) return { ok: r.ok, status: r.status, text: t }
+        return go()
+      })
+    }).catch(function () { return go() })
+  }
+  return go()
+}
+
+function rtProdBits(it) {
+  let id = String((it && it.id) || "")
+  let m = id.match(/^(shoes|hoodies|jackets|shirts|pants|shorts|sweaters|sets|accessories|electronics|home)-(.+)$/i)
+  if (!m) return null
+  return { cat: m[1].toLowerCase(), slug: m[2] }
+}
+
 function wipeQc() {
   qcBusy = false
   qcPics = []
@@ -435,43 +459,83 @@ function wipeQc() {
   qcZoom = ""
 }
 
+function pushQcPic(bag, src, lab) {
+  if (!src) return
+  let full = qcPic(src)
+  if (!full) return
+  for (let i = 0; i < bag.length; i++) if (bag[i].src == full) return
+  bag.push({ src: full, thumb: qcThumb(src), lab: lab || "" })
+}
+
+function pullProductQc(it) {
+  let bits = rtProdBits(it)
+  if (!bits) return Promise.resolve([])
+  return rtGet("/product/" + bits.cat + "/" + bits.slug).then(function (got) {
+    let m = String((got && got.text) || "").match(/data-qc="([^"]+)"/)
+    if (!m) return []
+    return rtGet(m[1]).then(function (got2) {
+      let j = null
+      try { j = JSON.parse((got2 && got2.text) || "") } catch (e) {}
+      let out = []
+      let sets = (j && j.sets) || []
+      for (let s = 0; s < sets.length; s++) {
+        let photos = (sets[s] && sets[s].photos) || []
+        let lab = (sets[s] && sets[s].label) || ""
+        for (let p = 0; p < photos.length; p++) pushQcPic(out, photos[p], lab)
+      }
+      return out
+    })
+  }).catch(function () { return [] })
+}
+
+function pullLinkQc(it) {
+  let raw = grabRaw(it)
+  let urls = []
+  if (raw) urls.push(raw)
+  let buy = agentHref(it)
+  if (buy && buy != raw) urls.push(buy)
+  if (!urls.length) return Promise.resolve([])
+  function one(i) {
+    if (i >= urls.length) return Promise.resolve([])
+    return rtPost("/api/qc", { url: urls[i], country: "US", qc4: true }).then(function (d) {
+      let rows = (d && d.data) || []
+      let out = []
+      for (let k = 0; k < rows.length; k++) {
+        let p = rows[k]
+        if (!p || !p.image_url) continue
+        pushQcPic(out, p.image_url, p.set_label || p.sku_name || "")
+      }
+      if (out.length) return out
+      return one(i + 1)
+    }).catch(function () { return one(i + 1) })
+  }
+  return one(0)
+}
+
 function yankQc(it) {
   if (!it) return
-  let raw = grabRaw(it)
-  if (!raw) {
-    qcNote = "no market link on this find"
-    qcPics = []
-    paint()
-    return
-  }
+  if (qcBusy && qcFor == it.id) return
   qcBusy = true
   qcPics = []
   qcNote = ""
   qcFor = it.id
   qcZoom = ""
   paint()
-  rtPost("/api/qc", { url: raw, country: "US", qc4: true }).then(function (d) {
+  Promise.all([pullProductQc(it), pullLinkQc(it)]).then(function (pair) {
     if (qcFor != it.id) return
     qcBusy = false
-    let rows = (d && d.data) || []
-    qcPics = []
-    for (let i = 0; i < rows.length; i++) {
-      let p = rows[i]
-      if (!p || !p.image_url) continue
-      qcPics.push({
-        src: qcPic(p.image_url),
-        thumb: qcPic(p.thumb_url || p.image_url),
-        lab: p.set_label || p.sku_name || "",
-        when: p.qc_date || "",
-      })
-    }
-    if (!qcPics.length) qcNote = (d && (d.message || d.hint)) || "no qc photos yet"
-    else qcNote = qcPics.length + " qc shots"
+    let out = []
+    let a = pair[0] || []
+    let b = pair[1] || []
+    for (let i = 0; i < a.length; i++) pushQcPic(out, a[i].src, a[i].lab)
+    for (let i = 0; i < b.length; i++) pushQcPic(out, b[i].src, b[i].lab)
+    qcPics = out
+    qcNote = out.length ? "" : "none yet"
     paint()
   }).catch(function () {
     if (qcFor != it.id) return
     qcBusy = false
-    qcNote = "qc fetch failed, try again"
+    qcNote = "qc failed, try again"
     paint()
   })
 }
@@ -506,8 +570,7 @@ function pullHaul() {
 }
 
 function haulBits() {
-  let h = '<div class="knob-block track-block"><div class="knob-head">package tracking</div>'
-  h += '<div class="contact-blurb">same engine as rep.tools — paste cn / intl tracking</div>'
+  let h = '<div class="knob-page track-page"><div class="knob-block track-block"><div class="knob-head">package tracking</div>'
   h += '<div class="track-box"><input id="tn-q" value="' + freakAttr(haulQ) + '" placeholder="YT / SF / 4PX / YunExpress..."/><button type="button" data-track-go ' + (haulBusy ? "disabled" : "") + ">" + (haulBusy ? "..." : "track") + "</button></div>"
   if (haulBusy) h += '<div class="track-load"><i></i><span>tracking your haul...</span></div>'
   if (haulErr) h += '<div class="track-err">' + freakAttr(haulErr) + "</div>"
@@ -542,25 +605,25 @@ function haulBits() {
     }
     h += "</div>"
   }
-  return h + "</div>"
+  return h + "</div></div>"
 }
 
 function qcBits(it) {
-  let h = '<div class="qc-wrap"><div class="qc-head"><div><b>QC photos</b><span>rep.tools finder</span></div>'
+  let h = '<div class="qc-wrap"><div class="qc-head"><div><b>QC photos</b></div>'
   h += '<button type="button" class="qc-go" data-qc-go ' + (qcBusy ? "disabled" : "") + ">" + (qcBusy ? "fetching..." : (qcPics.length && qcFor == it.id ? "refresh" : "fetch qc")) + "</button></div>"
-  if (qcBusy && qcFor == it.id) h += '<div class="track-load"><i></i><span>pulling warehouse shots...</span></div>'
-  if (qcNote && qcFor == it.id) h += '<div class="qc-note">' + freakAttr(qcNote) + "</div>"
+  if (qcBusy && qcFor == it.id) h += '<div class="track-load"><i></i><span>loading qc...</span></div>'
+  if (qcNote && qcFor == it.id && !(qcPics.length && qcFor == it.id)) h += '<div class="qc-note">' + freakAttr(qcNote) + "</div>"
   if (qcPics.length && qcFor == it.id) {
     h += '<div class="qc-grid">'
     for (let i = 0; i < qcPics.length; i++) {
       let p = qcPics[i]
-      h += '<button type="button" class="qc-tile" data-qc-zoom="' + freakAttr(p.src) + '"><img src="' + freakAttr(p.thumb || p.src) + '" loading="lazy" alt="qc"/>'
+      h += '<button type="button" class="qc-tile" data-qc-zoom="' + freakAttr(p.src) + '"><img src="' + freakAttr(p.thumb || p.src) + '" loading="lazy" referrerpolicy="no-referrer" alt="qc"/>'
       if (p.lab) h += '<em>' + freakAttr(p.lab) + "</em>"
       h += "</button>"
     }
     h += "</div>"
   }
-  if (qcZoom) h += '<div class="qc-zoom" data-qc-unzoom><img src="' + freakAttr(qcZoom) + '" alt="qc big"/></div>'
+  if (qcZoom) h += '<div class="qc-zoom" data-qc-unzoom><img src="' + freakAttr(qcZoom) + '" referrerpolicy="no-referrer" alt="qc big"/></div>'
   return h + "</div>"
 }
 
@@ -746,6 +809,7 @@ function tinySvg(which) {
     menu: '<path d="M4 7h16v2H4V7Zm0 4h16v2H4v-2Zm0 4h16v2H4v-2Z" fill="currentColor"/>',
     compose: '<path d="M5 20h14v-2H5v2Zm2.1-5.2 8.5-8.5 2.1 2.1-8.5 8.5H7.1v-2.1Zm10.3-8.2 1.1-1.1a1.2 1.2 0 0 0 0-1.7l-.4-.4a1.2 1.2 0 0 0-1.7 0l-1.1 1.1 2.1 2.1Z" fill="currentColor"/>',
     help: '<path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 15.2a1.2 1.2 0 1 1 0-2.4 1.2 1.2 0 0 1 0 2.4Zm1.3-4.3-.5.3v.8h-1.6v-1.4l1.1-.6c.5-.3.8-.7.8-1.2 0-.7-.5-1.2-1.3-1.2-.8 0-1.3.4-1.5 1.1l-1.5-.5c.4-1.4 1.6-2.3 3.1-2.3 1.8 0 3 1.1 3 2.7 0 1-.5 1.7-1.6 2.3Z" fill="currentColor"/>',
+    track: '<path d="M3 7h11v8H3V7Zm12 2h3.2L21 12.2V15h-6V9Zm-9 9.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Zm11 0a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z" fill="currentColor"/>',
   }
   return '<svg viewBox="0 0 24 24">' + (paths[which] || "") + "</svg>"
 }
@@ -959,7 +1023,11 @@ function knobsBits() {
 }
 
 function helpBits() {
-  return '<div class="knob-page help-page">' + haulBits() + contactBits() + "</div>"
+  return '<div class="knob-page help-page">' + contactBits() + "</div>"
+}
+
+function trackTabBits() {
+  return haulBits()
 }
 
 function socialSvg(which) {
@@ -998,6 +1066,7 @@ function tabBody() {
   if (st.tab == "brands") return brandsBits()
   if (st.tab == "finds") return findsBits()
   if (st.tab == "ai") return aiBits()
+  if (st.tab == "track") return trackTabBits()
   if (st.tab == "help") return helpBits()
   return knobsBits()
 }
@@ -1253,8 +1322,8 @@ function paint() {
   applyTheme()
   let root = document.getElementById("box")
   let body = tabBody()
-  let hideQ = st.tab == "settings" || st.tab == "help" || (st.tab == "ai" && st.hideSearchAi)
-  root.innerHTML = '<div class="app-shell">' + installBits() + '<div class="topbar"><div class="brand-mark">rep <span>shit</span></div><div class="top-actions">' + moneyPick() + agentPick() + '<button class="icon-btn" data-theme-toggle title="theme">' + tinySvg(st.theme == "dark" ? "sun" : "moon") + '</button><button class="icon-btn ' + (st.showWish ? "on" : "") + '" data-wish-toggle>♥</button></div></div>' + (hideQ ? "" : '<div class="search-wrap"><div class="search-box">' + tinySvg("search") + '<input id="q" value="' + freakAttr(st.q) + '" placeholder="search here"/></div></div>') + '<main class="view" id="view">' + body + '</main><nav class="tabbar"><button class="tab ' + (st.tab == "home" ? "on" : "") + '" data-tab="home">' + tinySvg("home") + "<span>Home</span></button><button class=\"tab " + (st.tab == "brands" ? "on" : "") + '" data-tab="brands">' + tinySvg("brands") + "<span>Brands</span></button><button class=\"tab " + (st.tab == "finds" ? "on" : "") + '" data-tab="finds">' + tinySvg("finds") + "<span>Finds</span></button><button class=\"tab " + (st.tab == "ai" ? "on" : "") + '" data-tab="ai">' + tinySvg("ai") + "<span>AI</span></button><button class=\"tab " + (st.tab == "help" ? "on" : "") + '" data-tab="help">' + tinySvg("help") + "<span>Help</span></button><button class=\"tab " + (st.tab == "settings" ? "on" : "") + '" data-tab="settings">' + tinySvg("gear") + "<span>Settings</span></button></nav></div>" + sheetBits() + '<div class="toast" id="toast"></div>'
+  let hideQ = st.tab == "settings" || st.tab == "help" || st.tab == "track" || (st.tab == "ai" && st.hideSearchAi)
+  root.innerHTML = '<div class="app-shell">' + installBits() + '<div class="topbar"><div class="brand-mark">rep <span>shit</span></div><div class="top-actions">' + moneyPick() + agentPick() + '<button class="icon-btn" data-theme-toggle title="theme">' + tinySvg(st.theme == "dark" ? "sun" : "moon") + '</button><button class="icon-btn ' + (st.showWish ? "on" : "") + '" data-wish-toggle>♥</button></div></div>' + (hideQ ? "" : '<div class="search-wrap"><div class="search-box">' + tinySvg("search") + '<input id="q" value="' + freakAttr(st.q) + '" placeholder="search here"/></div></div>') + '<main class="view" id="view">' + body + '</main><nav class="tabbar"><button class="tab ' + (st.tab == "home" ? "on" : "") + '" data-tab="home">' + tinySvg("home") + "<span>Home</span></button><button class=\"tab " + (st.tab == "brands" ? "on" : "") + '" data-tab="brands">' + tinySvg("brands") + "<span>Brands</span></button><button class=\"tab " + (st.tab == "finds" ? "on" : "") + '" data-tab="finds">' + tinySvg("finds") + "<span>Finds</span></button><button class=\"tab " + (st.tab == "ai" ? "on" : "") + '" data-tab="ai">' + tinySvg("ai") + "<span>AI</span></button><button class=\"tab " + (st.tab == "track" ? "on" : "") + '" data-tab="track">' + tinySvg("track") + "<span>Track</span></button><button class=\"tab " + (st.tab == "help" ? "on" : "") + '" data-tab="help">' + tinySvg("help") + "<span>Help</span></button><button class=\"tab " + (st.tab == "settings" ? "on" : "") + '" data-tab="settings">' + tinySvg("gear") + "<span>Settings</span></button></nav></div>" + sheetBits() + '<div class="toast" id="toast"></div>'
   hookUp()
 }
 
@@ -1297,8 +1366,8 @@ function siteHelpBits() {
     "Brands tab = all brands. Finds = search + category + price under chips + cheap/pricey sort + wishlist.",
     "AI tab = this chat. haul prompts ok (under $X fit). top bar has currency, agent picker, theme, wishlist heart.",
     "buy links are built like rep.tools converter from marketplace item id for the selected agent.",
-    "item sheet = blurb, purchase via selected agent, copy item code/link, fetch qc photos (rep.tools), you might like.",
-    "Help tab has package tracking via rep.tools track api.",
+    "item sheet = blurb, purchase via selected agent, copy item code/link, qc photos auto load, you might like.",
+    "Track tab = package tracking.",
     "bag size ~" + stuff.length + " finds across " + tags.length + " brands.",
   ].join(" ")
 }
@@ -1608,10 +1677,12 @@ function hookUp() {
       let id = el.getAttribute("data-open")
       let it = null
       for (let i = 0; i < stuff.length; i++) if (stuff[i].id == id) { it = stuff[i]; break }
-      if (!it || !st.sheetItem || st.sheetItem.id != id) wipeQc()
+      let fresh = !it || !st.sheetItem || st.sheetItem.id != id
+      if (fresh) wipeQc()
       st.sheetItem = it
       pokeSeen(id)
       paint()
+      if (it && fresh) yankQc(it)
     }
   })
 
