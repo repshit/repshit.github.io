@@ -288,9 +288,22 @@ function picFast(url) {
   return "icon.png"
 }
 
+function gotPic(it) {
+  return !!(it && it.img && String(it.img).indexOf("icon.png") < 0)
+}
+
 function picOf(it) {
   if (!it) return "icon.png"
-  if (it.img) return picFast(it.img)
+  if (gotPic(it)) return picFast(it.img)
+  let brand = it.brand
+  let cat = it.cat
+  if (brand && cat) {
+    for (let i = 0; i < stuff.length; i++) {
+      let x = stuff[i]
+      if (x.id == it.id) continue
+      if (x.brand == brand && x.cat == cat && gotPic(x)) return picFast(x.img)
+    }
+  }
   return "icon.png"
 }
 
@@ -298,6 +311,16 @@ function imgTag(src, extra) {
   let s = freakAttr(src)
   let fb = "icon.png"
   return '<img src="' + s + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src=\'' + fb + '\'"' + (extra || "") + "/>"
+}
+
+function withPics(list) {
+  let yes = []
+  let no = []
+  for (let i = 0; i < (list || []).length; i++) {
+    if (gotPic(list[i])) yes.push(list[i])
+    else no.push(list[i])
+  }
+  return yes.concat(no)
 }
 
 function brandPic(id) {
@@ -953,7 +976,14 @@ function railBits() {
   for (let i = 0; i < catRails.length; i++) {
     let r = catRails[i]
     let pool = []
-    for (let j = 0; j < mixedBag.length && pool.length < 12; j++) if (mixedBag[j].cat == r.id) pool.push(mixedBag[j])
+    let pool2 = []
+    for (let j = 0; j < mixedBag.length; j++) {
+      if (mixedBag[j].cat != r.id) continue
+      if (gotPic(mixedBag[j])) pool.push(mixedBag[j])
+      else pool2.push(mixedBag[j])
+      if (pool.length >= 12) break
+    }
+    while (pool.length < 12 && pool2.length) pool.push(pool2.shift())
     if (!pool.length) continue
     let rid = "rail-" + i
     h += '<section class="glow-block"><button class="glow-banner" data-cat="' + freakAttr(r.id) + '" type="button" aria-label="' + freakAttr(r.title) + '"><img src="' + freakAttr(r.pic) + '" alt="' + freakAttr(r.title) + '" loading="lazy" decoding="async"/></button><div class="glow-rail-wrap"><button class="glow-nav" data-rail-go="' + rid + '" data-dir="-1" type="button">‹</button><div class="glow-rail" id="' + rid + '">'
@@ -980,8 +1010,8 @@ function spotInside() {
 
 function homeBits() {
   if (st.spot) return spotInside()
-  let fresh = mixedBag.slice(0, 18)
-  let dealRow = dealsBag.slice(0, 16)
+  let fresh = withPics(mixedBag).slice(0, 18)
+  let dealRow = withPics(dealsBag).slice(0, 16)
   let h = spotRow() + (st.hideStrip ? "" : logoRow())
   h += seenBits()
   h += '<section class="section"><div class="section-head"><h2>Deals</h2></div><div class="product-row">'
@@ -1947,19 +1977,22 @@ function boot() {
   let rate = moneyRates[st.money] || 1
   st.slideMax = Math.max(80, Math.min(400, Math.ceil((hi * rate) / 10) * 10 || 250))
   if (!st.maxCash || st.maxCash > st.slideMax) st.maxCash = 0
-  dealsBag = scramble(dealsBag)
-  coldBag = scramble(coldBag)
+  dealsBag = withPics(scramble(dealsBag.filter(gotPic).concat(dealsBag.filter(function (x) { return !gotPic(x) }))))
+  if (!dealsBag.filter(gotPic).length) dealsBag = scramble(dealsBag)
+  else dealsBag = scramble(dealsBag.filter(gotPic)).concat(scramble(dealsBag.filter(function (x) { return !gotPic(x) })))
+  coldBag = scramble(withPics(coldBag))
   let seenHot = {}
   for (let i = 0; i < hotBag.length; i++) seenHot[hotBag[i].id] = 1
   if (hotBag.length < 900) {
-    let extra = scramble(stuff)
+    let extra = scramble(stuff.filter(gotPic).concat(stuff.filter(function (x) { return !gotPic(x) })))
     for (let i = 0; i < extra.length && hotBag.length < 1100; i++) {
       if (seenHot[extra[i].id]) continue
       seenHot[extra[i].id] = 1
       hotBag.push(extra[i])
     }
   } else hotBag = scramble(hotBag)
-  mixedBag = quickMix(stuff)
+  hotBag = withPics(hotBag)
+  mixedBag = withPics(quickMix(stuff))
   if (!stuff.length) {
     document.getElementById("box").textContent = "bag empty lol"
     return
